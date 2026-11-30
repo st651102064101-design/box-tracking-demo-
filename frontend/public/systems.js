@@ -36,10 +36,11 @@
     /* Stock only: no gates, no plate report. Handhelds follow this too. */
     inventory: {
       name: 'Inventory', home: 'overview',
-      tabs: ['overview', 'inventory', 'track', 'reports', 'setup'],
+      tabs: ['overview', 'gateout', 'gatein', 'inventory', 'track', 'reports', 'setup'],
       labels: { overview: 'ภาพรวม' },
-      without: ['manualReceive', 'plateReport', 'gate'],
-      pda: true,
+      /* Hand entry only: no FX9600 reader and no gate-side staff step. */
+      modes: { in: ['manual'], out: ['manual', 'excel'] },
+      without: ['plateReport'],
     },
     full: { name: 'ครบทุกฟีเจอร์', home: 'overview' },
   };
@@ -51,7 +52,9 @@
     [/^ประตูทิศเดียว$/, 'One-way gate'],
     [/^ครบทุกฟีเจอร์$/, 'All features'],
     [/^Inventory$/, 'Inventory'],
-    [/^ภาพรวม คลังกล่อง ติดตาม รายงาน ตั้งค่า$/, 'Overview, stock, tracking, reports, setup'],
+    [/^รับเข้า\/ออก$/, 'In / out'],
+    [/^ยิงมือ · Import Excel$/, 'Hand scan · Import Excel'],
+    [/^ภาพรวม รับเข้า จ่ายออก คลังกล่อง ติดตาม รายงาน ตั้งค่า$/, 'Overview, in, out, stock, tracking, reports, setup'],
     [/^ไม่มีประตู$/, 'No gates'],
     [/^เลือกระบบ$/, 'Choose a system'],
     [/^เปลี่ยนระบบ$/, 'Switch system'],

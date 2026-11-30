@@ -6,21 +6,24 @@ const sandbox = { window: {} };
 vm.runInNewContext(readFileSync(new URL('../public/systems.js', import.meta.url), 'utf8'), sandbox);
 const S = sandbox.window.Systems;
 
-describe('Inventory system: stock and PDA, no gates', () => {
+describe('Inventory system', () => {
   it('is a valid choice and opens on the overview', () => {
     expect(S.valid('inventory')).toBe(true);
     expect(S.home('inventory')).toBe('overview');
   });
 
-  it('offers stock, tracking, reports and setup, but no gate pages', () => {
-    expect(['overview', 'inventory', 'track', 'reports', 'setup'].every((t) => S.allowsTab('inventory', t))).toBe(true);
-    expect(S.allowsTab('inventory', 'gate')).toBe(false);
-    expect(S.allowsTab('inventory', 'gatein')).toBe(false);
-    expect(S.allowsTab('inventory', 'gateout')).toBe(false);
+  it('offers inbound, outbound, stock, tracking, reports and setup', () => {
+    expect(['overview', 'gatein', 'gateout', 'inventory', 'track', 'reports', 'setup'].every((t) => S.allowsTab('inventory', t))).toBe(true);
   });
 
-  it('keeps the handheld on and drops the gate-only features', () => {
-    expect(S.can('inventory', 'pda')).toBe(true);
+  it('takes inbound by hand only, outbound by hand or Excel', () => {
+    expect(S.mode('inventory', 'in', 'rfid')).toBe('manual');
+    expect(S.mode('inventory', 'out', 'excel')).toBe('excel');
+    expect(S.mode('inventory', 'out', 'rfid')).toBe('manual');
+  });
+
+  it('drops only the plate report', () => {
     expect(S.can('inventory', 'plateReport')).toBe(false);
+    expect(S.can('inventory', 'manualReceive')).toBe(true);
   });
 });
