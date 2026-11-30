@@ -8,7 +8,6 @@ import 'package:flutter/widgets.dart'
 import '../models/box.dart';
 import '../models/employee.dart';
 import '../services/epc_codec.dart';
-import '../services/system_choice.dart';
 import '../models/outbox_tx.dart';
 import '../models/state_snapshot.dart';
 import '../services/api_client.dart';
@@ -787,12 +786,6 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final json = await api.getState();
       if (_closed) return;
       S = StateSnapshot.fromJson(json);
-      try {
-        final sys = await api.getActiveSystem();
-        if (sys != null && sys.isNotEmpty) activeSystemId = sys;
-      } catch (_) {
-        // Keep the last known system; the web is the source and will be read again.
-      }
       _liveConnected = true;
       notifyListeners();
       await prefs.saveStateCache(json);
@@ -1327,14 +1320,6 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Viewers can look boxes up but never record a movement.
   bool get canScan => emp?.canScan ?? false;
-
-  /// Which installation system the web picked. Starts on 'full' until the
-  /// first read; see [systemHasGates].
-  String activeSystemId = 'full';
-
-  /// Gate screens are offered only when the active system has gates AND this
-  /// account may scan.
-  bool get canGate => canScan && systemHasGates(activeSystemId);
 
   void pickWh(String id) {
     wh = id;

@@ -40,10 +40,10 @@ class HomeScreen extends StatelessWidget {
     if (action == null) return KeyEventResult.ignored;
     switch (action) {
       case 'out':
-        if (c.canGate && c.currentGateType != 'in') c.goScanOut();
+        if (c.canScan && c.currentGateType != 'in') c.goScanOut();
         break;
       case 'in':
-        if (c.canGate && c.currentGateType != 'out') c.goScanIn();
+        if (c.canScan && c.currentGateType != 'out') c.goScanIn();
         break;
       case 'moreHub':
         c.goMoreHub();
@@ -254,7 +254,7 @@ List<Widget> _receiveShipBody(AppController c, LocaleController loc) {
   return [
     if (!c.canScan)
       _Note(loc.t('บัญชีนี้เป็นสิทธิ์ผู้ชม — บันทึกเข้า/ออกไม่ได้')),
-    if (c.canGate && c.currentGateType != 'out') ...[
+    if (c.canScan && c.currentGateType != 'out') ...[
       _BigJob(
         icon: Icons.south_rounded,
         title: loc.t('รับเข้า'),
@@ -264,7 +264,7 @@ List<Widget> _receiveShipBody(AppController c, LocaleController loc) {
       ),
       const SizedBox(height: 14),
     ],
-    if (c.canGate && c.currentGateType != 'in')
+    if (c.canScan && c.currentGateType != 'in')
       _BigJob(
         icon: Icons.north_rounded,
         title: loc.t('จ่ายออก'),
@@ -383,7 +383,7 @@ List<Widget> _confirmedBody(BuildContext context, AppController c) {
     // MoreHubScreen leaves out anything Putaway/rack/RFID-binding).
     // ประตูที่ตั้งเป็น IN หรือ OUT อย่างเดียว (ไม่ใช่ both) แสดงได้แค่เมนูที่ตรงทิศทาง
     // ของประตูนั้น — กันไม่ให้ยิงกล่องออกจากประตูที่ตั้งไว้เป็นทางเข้าอย่างเดียว (หรือกลับกัน)
-    if (c.canGate && c.currentGateType != 'in') ...[
+    if (c.canScan && c.currentGateType != 'in') ...[
       _MenuTile(
         number: 1,
         icon: Icons.local_shipping_outlined,
@@ -395,7 +395,7 @@ List<Widget> _confirmedBody(BuildContext context, AppController c) {
       ),
       const SizedBox(height: 10),
     ],
-    if (c.canGate && c.currentGateType != 'out') ...[
+    if (c.canScan && c.currentGateType != 'out') ...[
       _MenuTile(
         number: 2,
         icon: Icons.inventory_2_outlined,
@@ -888,7 +888,7 @@ void _openHandover(BuildContext context, AppController c) {
                 c.lock();
               },
             ),
-            if (c.canGate) ...[
+            if (c.canScan) ...[
               const SizedBox(height: 10),
               _SheetAction(
                 icon: Icons.sync_alt,
