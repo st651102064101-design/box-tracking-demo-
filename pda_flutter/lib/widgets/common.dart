@@ -684,6 +684,21 @@ class _LocationScanFieldState extends State<LocationScanField> {
     });
   }
 
+  /// DataWedge intent output never touches the TextField, so the shelf field
+  /// also claims the barcode target for as long as it is on screen.
+  void _onIntent(String code) {
+    if (mounted) _resolve(code);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // After the frame: a parent capture being switched off releases first.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.controller.claimBarcodeTarget(_onIntent);
+    });
+  }
+
   void _resolve(String raw) {
     final c = widget.controller;
     final loc = widget.loc;
@@ -726,6 +741,7 @@ class _LocationScanFieldState extends State<LocationScanField> {
 
   @override
   void dispose() {
+    widget.controller.releaseBarcodeTarget(_onIntent);
     _timer?.cancel();
     _ctrl.dispose();
     _focus.dispose();

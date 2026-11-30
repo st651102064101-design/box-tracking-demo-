@@ -218,7 +218,7 @@ class LocaleController extends ChangeNotifier {
     'รับเข้าครั้งแรก': 'First received at',
     'รับคืนเข้า': 'Returned to',
     'ตีเป็นสูญหาย': 'Marked lost',
-    'ย้ายตำแหน่ง': 'Put away',
+    'ย้ายตำแหน่ง': 'Move location',
     'ลงทะเบียน': 'Registered',
     'โดย': 'by',
 
@@ -359,6 +359,10 @@ class LocaleController extends ChangeNotifier {
     'ตรวจนับ': 'Cycle Count',
     'ค้นหา/เรดาร์': 'Search / Radar',
     'เมนูอื่นๆ': 'More',
+    'จัดเก็บเข้าชั้น': 'Putaway',
+    'ยืนยันจัดเก็บ': 'Confirm putaway',
+    'จัดเก็บทั้งหมด': 'Put away all',
+    'จัดเก็บเข้าชั้นแล้ว': 'Put away',
     // transfer screen
     'ยิงหรือพิมพ์รหัสกล่องที่จะย้าย': 'Scan or type the box code to move',
     'ตำแหน่งใหม่': 'New location',

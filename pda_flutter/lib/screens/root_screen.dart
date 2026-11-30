@@ -103,6 +103,8 @@ class RootScreen extends StatelessWidget {
         return const BoxRegisterScreen(key: ValueKey('boxRegister'));
       case Screen.transfer:
         return const TransferScreen(key: ValueKey('transfer'));
+      case Screen.putaway:
+        return const TransferScreen(key: ValueKey('putaway'), putaway: true);
       case Screen.cycleCount:
         return const CycleCountScreen(key: ValueKey('cycleCount'));
       case Screen.moreHub:

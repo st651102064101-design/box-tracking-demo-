@@ -36,6 +36,7 @@ enum Screen {
   holdRelease,
   locationInquiry,
   tagReadWrite,
+  putaway,
 }
 
 /// Which physical input a trigger pull means right now on screens that
@@ -1085,6 +1086,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     Screen.rfidInput,
     Screen.boxRegister,
     Screen.tagReadWrite,
+    Screen.putaway,
   };
 
   void go(Screen s) {
@@ -1119,6 +1121,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         return scanInputMode;
       case Screen.track:
       case Screen.transfer:
+      case Screen.putaway:
       case Screen.cycleCount:
         return scanInputMode;
       case Screen.rfidInput:
@@ -1619,10 +1622,19 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// 'putaway' whenever the box's status is already 'warehouse' (see
   /// track_screen.dart's history rendering for the 'relocate' dir it
   /// expects), so no new API was needed for this screen.
-  void goTransfer() {
-    screen = Screen.transfer;
+  void goTransfer() => _goShelve(Screen.transfer);
+
+  /// "จัดเก็บเข้าชั้น" — TransferScreen limited to boxes that were received but
+  /// are not on a shelf yet.
+  void goPutaway() => _goShelve(Screen.putaway);
+
+  void _goShelve(Screen s) {
+    if (receiveShipOnly) return;
+    screen = s;
+    transferRfidHits.clear();
     _syncBarcodeScannerForScreen();
     notifyListeners();
+    if (hasIntegratedRfid) _connectReader();
   }
 
   /// Reconciliation sweep over one location — CycleCountScreen. Purely
@@ -2608,6 +2620,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         }
         break;
       case Screen.transfer:
+      case Screen.putaway:
         // Same accumulate-distinct-tags shape as Screen.track above — a
         // bulk transfer sweep should list every box the trigger has swept
         // over, not resolve to just one. Only accepted while status is
@@ -2620,6 +2633,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         final b = S?.box(t);
         if (b != null &&
             b.status == 'warehouse' &&
+            (screen != Screen.putaway || b.awaitingPutaway) &&
             !transferRfidHits.contains(t)) {
           transferRfidHits.add(t);
           rfid.playSound(prefs.rfidSoundId);

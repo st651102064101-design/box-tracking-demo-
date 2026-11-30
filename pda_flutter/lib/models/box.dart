@@ -46,6 +46,13 @@ class Box {
       ? Map<String, dynamic>.from(raw['location'])
       : const {};
 
+  /// In the warehouse but on no shelf yet ("รอจัดเก็บ") — the same rule as the
+  /// web's isAtStaging.
+  bool get awaitingPutaway =>
+      status == 'warehouse' &&
+      (location['zone']?.toString() ?? '').isEmpty &&
+      (location['rack']?.toString() ?? '').isEmpty;
+
   /// The warehouse this box currently belongs to, best-effort. `location.wh`
   /// when it has one (shelved), otherwise the `wh` off its most recent
   /// inbound history entry — a box received in "รอ Putaway" (deferred)

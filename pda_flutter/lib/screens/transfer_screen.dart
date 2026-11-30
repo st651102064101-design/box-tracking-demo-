@@ -27,7 +27,9 @@ import '../widgets/scan_capture.dart';
 ///    since "same rack, different shelf/slot each" is exactly the case this
 ///    mode exists for.
 class TransferScreen extends StatefulWidget {
-  const TransferScreen({super.key});
+  /// Putaway: only boxes still waiting for a shelf can be picked.
+  final bool putaway;
+  const TransferScreen({super.key, this.putaway = false});
   @override
   State<TransferScreen> createState() => _TransferScreenState();
 }
@@ -65,6 +67,25 @@ class _TransferScreenState extends State<TransferScreen> {
   Map<String, String>? _bulkDest;
 
   AppController get _c => context.read<AppController>();
+
+  String get _doneTitle =>
+      widget.putaway ? 'จัดเก็บเข้าชั้นแล้ว' : 'ย้ายตำแหน่งแล้ว';
+
+  /// Boxes this screen can move: everything shelved in this warehouse, or for
+  /// putaway, everything still waiting (including ones with no warehouse yet).
+  List<Box> _candidates(AppController c) {
+    final boxes = c.S?.boxes ?? const <Box>[];
+    if (widget.putaway) {
+      return boxes
+          .where((b) =>
+              b.awaitingPutaway &&
+              (b.currentWh.isEmpty || b.currentWh == c.wh))
+          .toList();
+    }
+    return boxes
+        .where((b) => b.status == 'warehouse' && b.location['wh'] == c.wh)
+        .toList();
+  }
 
   @override
   void initState() {
@@ -115,6 +136,10 @@ class _TransferScreenState extends State<TransferScreen> {
           'ย้ายตำแหน่งได้เฉพาะกล่องที่อยู่ในคลังเท่านั้น (สถานะปัจจุบัน: ${StatusMeta.of(b.status).label})');
       return;
     }
+    if (widget.putaway && !b.awaitingPutaway) {
+      setState(() => _error = 'กล่องนี้อยู่บนชั้นแล้ว — ใช้เมนูย้ายตำแหน่ง');
+      return;
+    }
     setState(() {
       _target = b;
       _error = null;
@@ -150,7 +175,9 @@ class _TransferScreenState extends State<TransferScreen> {
           shelf: d['shelf'] ?? '',
           slot: d['slot'] ?? '');
       if (!mounted) return;
-      c.toastMsg('ย้ายตำแหน่งแล้ว', b.tag, ResultKind.ok);
+      c.toastMsg(_doneTitle, b.tag, ResultKind.ok);
+      await c.refresh();
+      if (!mounted) return;
       _changeTarget();
     } catch (e) {
       setState(
@@ -189,7 +216,8 @@ class _TransferScreenState extends State<TransferScreen> {
     }
     if (!mounted) return;
     if (failed.isEmpty) {
-      c.toastMsg('ย้ายตำแหน่งแล้ว', '${tags.length} กล่อง', ResultKind.ok);
+      c.toastMsg(_doneTitle, '${tags.length} กล่อง', ResultKind.ok);
+      unawaited(c.refresh());
       setState(() {
         c.transferRfidHits.clear();
         _excluded.clear();
@@ -221,10 +249,12 @@ class _TransferScreenState extends State<TransferScreen> {
       child: AutoHideHeader(
         header: StickyHeader(
           onBack: c.backToHome,
-          title: Text(loc.t('ย้ายตำแหน่ง')),
-          subtitle: Text(loc.t(isRfid
-              ? 'เหนี่ยวไกเพื่อกวาดหลายกล่องพร้อมกัน'
-              : 'ยิงบาร์โค้ดกล่องที่จะย้าย')),
+          title: Text(loc.t(widget.putaway ? 'จัดเก็บเข้าชั้น' : 'ย้ายตำแหน่ง')),
+          subtitle: Text(widget.putaway
+              ? '${loc.t('รอจัดเก็บ')} ${_candidates(c).length} ${loc.t('กล่อง')}'
+              : loc.t(isRfid
+                  ? 'เหนี่ยวไกเพื่อกวาดหลายกล่องพร้อมกัน'
+                  : 'ยิงบาร์โค้ดกล่องที่จะย้าย')),
         ),
         body: Column(
           children: [
@@ -371,7 +401,9 @@ class _TransferScreenState extends State<TransferScreen> {
                 ),
                 child: Text(_saving
                     ? loc.t('กำลังบันทึก…')
-                    : loc.t('ยืนยันย้ายตำแหน่ง')),
+                    : loc.t(widget.putaway
+                        ? 'ยืนยันจัดเก็บ'
+                        : 'ยืนยันย้ายตำแหน่ง')),
               ),
             ),
           ],
@@ -405,10 +437,7 @@ class _TransferScreenState extends State<TransferScreen> {
 
   List<Widget> _listPicker(AppController c, LocaleController loc) {
     final q = _listSearchCtrl.text.trim().toLowerCase();
-    final all = c.S?.boxes
-            .where((b) => b.status == 'warehouse' && b.location['wh'] == c.wh)
-            .toList() ??
-        const <Box>[];
+    final all = _candidates(c);
     final results = q.isEmpty
         ? all
         : all.where((b) {
@@ -659,7 +688,7 @@ class _TransferScreenState extends State<TransferScreen> {
             ),
             child: Text(_bulkSaving
                 ? '${loc.t('กำลังบันทึก…')} ($_bulkDone/${selected.length})'
-                : '${loc.t('ย้ายทั้งหมด')} (${selected.length})'),
+                : '${loc.t(widget.putaway ? 'จัดเก็บทั้งหมด' : 'ย้ายทั้งหมด')} (${selected.length})'),
           ),
         ),
       ],

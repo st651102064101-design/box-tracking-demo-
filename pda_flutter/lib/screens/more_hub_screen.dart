@@ -12,23 +12,23 @@ import '../widgets/common.dart';
 /// ค้นหา/เรดาร์ (RFID Locate — finds a box that already has a tag, doesn't
 /// bind one).
 ///
-/// Deliberately excluded: "ลงทะเบียนกล่องใหม่" (its create→label→**rfid**→
-/// **putaway** flow), "ย้ายตำแหน่ง" (a zone/rack/shelf/slot picker built on
-/// the same putawayBox call), and "เช็คช่อง" (a rack/shelf lookup) — none of
-/// those files were deleted (still routable via AppController.goBoxRegister
-/// / goTransfer / goLocationInquiry if a future build wants them back), they
-/// just have no tile here since this build has no Putaway/rack/RFID-binding
-/// menu.
+/// Shelf work sits below: putaway (boxes received but not shelved), moving a
+/// box, checking what a shelf holds, and registering a new box (ends in
+/// binding a tag, so RFID handhelds only).
 class MoreHubScreen extends StatelessWidget {
   const MoreHubScreen({super.key});
 
-  /// Same physical number-key convention as HomeScreen — matches the [1]-[4]
+  /// Same physical number-key convention as HomeScreen — matches the [1]-[8]
   /// badges each _tile shows below.
   static const _keyActions = <int, String>{
     1: 'track',
     2: 'cycleCount',
     3: 'locate',
     4: 'tagReadWrite',
+    5: 'putaway',
+    6: 'transfer',
+    7: 'binCheck',
+    8: 'register',
   };
 
   KeyEventResult _onKey(AppController c, KeyEvent event) {
@@ -49,6 +49,18 @@ class MoreHubScreen extends StatelessWidget {
         break;
       case 'tagReadWrite':
         if (c.hasIntegratedRfid) c.goTagReadWrite();
+        break;
+      case 'putaway':
+        c.goPutaway();
+        break;
+      case 'transfer':
+        c.goTransfer();
+        break;
+      case 'binCheck':
+        c.goLocationInquiry();
+        break;
+      case 'register':
+        if (c.hasIntegratedRfid) c.goBoxRegister();
         break;
     }
     return KeyEventResult.handled;
@@ -140,6 +152,48 @@ class MoreHubScreen extends StatelessWidget {
                       title: loc.t('อ่าน/เขียนแท็ก'),
                       sub: 'Read / Write tag — EPC, User, รหัสผ่าน',
                       onTap: c.goTagReadWrite,
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  _tile(
+                    number: 5,
+                    icon: Icons.move_to_inbox,
+                    color: C.menuBlue,
+                    bg: C.menuBlueBg,
+                    title: loc.t('จัดเก็บเข้าชั้น'),
+                    sub: 'Putaway',
+                    onTap: c.goPutaway,
+                  ),
+                  const SizedBox(height: 10),
+                  _tile(
+                    number: 6,
+                    icon: Icons.sync_alt,
+                    color: C.menuBlue,
+                    bg: C.menuBlueBg,
+                    title: loc.t('ย้ายตำแหน่ง'),
+                    sub: 'Move / Transfer',
+                    onTap: c.goTransfer,
+                  ),
+                  const SizedBox(height: 10),
+                  _tile(
+                    number: 7,
+                    icon: Icons.shelves,
+                    color: C.ink2,
+                    bg: C.neutralBg,
+                    title: loc.t('เช็คช่อง'),
+                    sub: 'Bin check',
+                    onTap: c.goLocationInquiry,
+                  ),
+                  if (c.hasIntegratedRfid) ...[
+                    const SizedBox(height: 10),
+                    _tile(
+                      number: 8,
+                      icon: Icons.add_box_outlined,
+                      color: C.menuOrange,
+                      bg: C.menuOrangeBg,
+                      title: loc.t('ลงทะเบียนกล่องใหม่'),
+                      sub: 'Register box',
+                      onTap: c.goBoxRegister,
                     ),
                   ],
                 ],
