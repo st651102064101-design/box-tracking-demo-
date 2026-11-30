@@ -50,6 +50,7 @@ class _TagReadWriteScreenState extends State<TagReadWriteScreen> {
 
   String? _selected;
   bool _reading = false;
+  int? _readMs;
   final Map<TagBank, _BankValue> _banks = {};
 
   TagBank _writeBank = TagBank.epc;
@@ -169,13 +170,21 @@ class _TagReadWriteScreenState extends State<TagReadWriteScreen> {
     }
     final whole = await _c.rfid.readBank(epc, bank.wire, password: pw);
     if (whole.ok || !_overrun(whole)) return _asValue(whole);
-    for (final words in const [32, 16, 8, 6, 4, 2, 1]) {
+    // One word first: a chip with no User memory is settled in one try.
+    final one =
+        await _c.rfid.readBank(epc, bank.wire, count: 1, password: pw);
+    if (!one.ok) {
+      return _overrun(one)
+          ? const _BankValue(hex: '', none: true)
+          : _asValue(one);
+    }
+    for (final words in const [32, 16, 8, 4, 2]) {
       final r = await _c.rfid
           .readBank(epc, bank.wire, count: words, password: pw);
       if (r.ok) return _asValue(r);
       if (!_overrun(r)) return _asValue(r);
     }
-    return const _BankValue(hex: '', none: true);
+    return _asValue(one);
   }
 
   /// "Nothing at this size": chips either report a memory overrun or just
@@ -194,16 +203,24 @@ class _TagReadWriteScreenState extends State<TagReadWriteScreen> {
   Future<void> _readAll() async {
     final epc = _selected;
     if (epc == null || _reading) return;
-    setState(() => _reading = true);
+    setState(() {
+      _reading = true;
+      _readMs = null;
+    });
+    final watch = Stopwatch()..start();
     final pw = _password8;
     // One at a time: the reader runs a single access operation.
-    for (final bank in TagBank.values) {
+    // EPC is already known: it is how the tag was picked.
+    for (final bank in const [TagBank.tid, TagBank.user, TagBank.reserved]) {
       final v = await _readWhole(epc, bank, pw);
       if (!mounted) return;
       setState(() => _banks[bank] = v);
     }
     if (!mounted) return;
-    setState(() => _reading = false);
+    setState(() {
+      _reading = false;
+      _readMs = watch.elapsedMilliseconds;
+    });
     _prefillInput();
   }
 
@@ -556,6 +573,10 @@ class _TagReadWriteScreenState extends State<TagReadWriteScreen> {
       Row(
         children: [
           Caption(loc.t('ข้อมูลในแท็ก')),
+          if (_readMs != null) ...[
+            const SizedBox(width: 8),
+            Pill('$_readMs ms', color: C.limeText, bg: C.limeBg),
+          ],
           const Spacer(),
           TextButton.icon(
             onPressed: _reading || _writing ? null : _readAll,

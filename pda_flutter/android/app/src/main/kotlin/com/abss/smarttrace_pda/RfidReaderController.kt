@@ -1101,7 +1101,8 @@ class RfidReaderController(private val context: Context) :
             // costs a few collisions before Q climbs to fit it. Starting
             // high, as before, taxed every single read for a case that
             // almost never happens.
-            s.setTagPopulation(16)
+            // MC3390R was measured fastest at 32 with RF mode 21.
+            s.setTagPopulation((if (Build.MODEL.uppercase().startsWith("MC33")) 32 else 16).toShort())
             rd.Config.Antennas.setSingulationControl(1, s)
 
             rd.Actions.PreFilters.deleteAll()
@@ -1148,6 +1149,12 @@ class RfidReaderController(private val context: Context) :
     private fun fastestRfModeIndex(rd: RFIDReader): Int {
         try {
             val modes = rd.ReaderCapabilities.RFModes
+            // The highest bit rate is not the highest read rate on the
+            // MC3390R: mode 21 measured about 3x the reads/sec of mode 1.
+            if (Build.MODEL.uppercase().startsWith("MC33") && hasRfMode(rd, MC33_FAST_MODE)) {
+                Log.i(TAG, "rf mode: picked measured MC33 index=$MC33_FAST_MODE")
+                return MC33_FAST_MODE
+            }
             var bestIndex = 0
             var bestBdr = -1
             var found = 0
@@ -1179,6 +1186,19 @@ class RfidReaderController(private val context: Context) :
             return 0
         }
     }
+
+    private fun hasRfMode(rd: RFIDReader, id: Int): Boolean {
+        val modes = rd.ReaderCapabilities.RFModes
+        for (t in 0 until modes.Length()) {
+            val table = modes.getRFModeTableInfo(t) ?: continue
+            for (i in 0 until table.length()) {
+                if (table.getRFModeTableEntryInfo(i)?.getModeIdentifer() == id) return true
+            }
+        }
+        return false
+    }
+
+    private val MC33_FAST_MODE = 21
 
     private var radarProfile = false
     private fun sensitiveRfModeIndex(rd: RFIDReader): Int {
@@ -1387,7 +1407,7 @@ class RfidReaderController(private val context: Context) :
         params.setOffset(offset)
         params.setCount(count)
         params.setAccessPassword(accessPassword(password))
-        rd.Config.setAccessOperationWaitTimeout(1000)
+        rd.Config.setAccessOperationWaitTimeout(500)
         stopAccessQuietly(rd)
         try {
             val tag = rd.Actions.TagAccess.readWait(epc, params, null, true)
