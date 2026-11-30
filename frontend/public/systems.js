@@ -38,7 +38,7 @@
       name: 'Inventory', home: 'overview',
       tabs: ['overview', 'gateout', 'gatein', 'inventory', 'track', 'reports', 'setup'],
       labels: { overview: 'ภาพรวม' },
-      without: ['plateReport'],
+      without: ['plateReport', 'lpr', 'rfid'],
       modes: { in: ['manual', 'excel'], out: ['manual', 'excel'] },
       pda: true,
     },
@@ -81,7 +81,7 @@
   ];
   window.Systems = {
     /** Features with something on the page to hide (html.no-<feature>). */
-    features: ['stockImport', 'stockShip', 'relocate', 'pda', 'plateReport'],
+    features: ['stockImport', 'stockShip', 'relocate', 'pda', 'plateReport', 'lpr', 'rfid'],
     en: en,
     valid: function (id) { return Object.prototype.hasOwnProperty.call(LIST, id); },
     name: function (id) { return get(id).name; },

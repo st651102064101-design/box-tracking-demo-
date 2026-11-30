@@ -530,6 +530,9 @@ html.no-stockShip #bulkInvShip,html.no-relocate #bulkInvRelocate,html.no-stockIm
 .hw-none{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px dashed var(--line);border-radius:16px;padding:16px;}
 .hw-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted);font-weight:700;}
 .sys-hidden,html[data-system="gate2"] .gateout-mode-panel,html[data-system="rfidgate"] #gateInModeBar,html[data-system="rfidgate"] [data-gateout-mode="rfid"],html[data-system="rfidgate"] #tab-gatein .wg-scan-s{display:none!important;}
+/* Inventory has no FX9600 or LPR: hide the RFID/LPR entry points on every page. */
+html.no-rfid [data-gatein-mode="rfid"],html.no-rfid [data-gateout-mode="rfid"],html.no-rfid #gateInRfidLprTimingNote,html.no-rfid #gateOutRfidLprTimingNote,html.no-rfid .hardware-gate-group,html.no-rfid .hardware-wh-group:not(.sys-pda),html.no-rfid .field:has(#whRfidEnabled),html.no-rfid .gp-rfid{display:none!important;}
+html.no-lpr #ovPlateOverviewWidget,html.no-lpr .gp-lpr,html.no-lpr .sys-lpr{display:none!important;}
 .sys-switch{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;}
 .sys-switch:hover{border-color:var(--ink);}
 @media (max-width:700px){.sys-switch span{display:none;}.sys-switch{padding:0 12px;}}
@@ -2395,7 +2398,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 <script src="/legacy-sync.js"></script>
 <script src="/pda-device.js?v=20261127-1"></script>
 <script src="/overdue.js?v=20261126"></script>
-<script src="/systems.js?v=20261130-2"></script>
+<script src="/systems.js?v=20261130-3"></script>
 <script src="/gate-view.js?v=20261127-7"></script>
 <script src="/readiness.js?v=20261127-4"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -8365,8 +8368,8 @@ function renderGatePage(){
   var way=info.type==='in'?'ขาเข้าอย่างเดียว':info.type==='out'?'ขาออกอย่างเดียว':(info.mode==='antenna'?'เข้า-ออก · เสาอากาศบอกทิศ':'เข้า-ออก · เจ้าหน้าที่เลือก');
   gpHtml($('#gpStatus'),
     '<div class="gp-tile"><small>ทิศทาง</small><b>'+way+'</b><small>'+(auto?'ทำงานเองโดยไม่ต้องมีคนเฝ้า':'เจ้าหน้าที่กดเลือกทิศก่อนรถผ่าน')+'</small></div>'
-    +'<div class="gp-tile"><small>เครื่องอ่าน FX9600</small><b style="color:'+(online?'#22c55e':'var(--neg)')+';">● '+(online?'พร้อมใช้งาน':bound?'ไม่ตอบสนอง':'ยังไม่ผูก')+'</b>'+(online?'<small>'+esc(fx9600SeenText(g))+'</small>':'<button class="btn sm ghost" onclick="manageRfidGate('+g+')">'+(bound?'ตรวจเครื่อง':'ผูกเครื่อง')+' ›</button>')+'</div>'
-    +'<div class="gp-tile"><small>กล้องป้ายทะเบียน (LPR)</small><b>'+(seen?esc(seen.plateNumber):'—')+'</b><small>'+(seen?'อ่านล่าสุด '+esc(fmtTs(seen.ts)):'ยังไม่เคยอ่านป้ายคู่กับกล่องที่ประตูนี้')+'</small></div>');
+    +'<div class="gp-tile gp-rfid"><small>เครื่องอ่าน FX9600</small><b style="color:'+(online?'#22c55e':'var(--neg)')+';">● '+(online?'พร้อมใช้งาน':bound?'ไม่ตอบสนอง':'ยังไม่ผูก')+'</b>'+(online?'<small>'+esc(fx9600SeenText(g))+'</small>':'<button class="btn sm ghost" onclick="manageRfidGate('+g+')">'+(bound?'ตรวจเครื่อง':'ผูกเครื่อง')+' ›</button>')+'</div>'
+    +'<div class="gp-tile gp-lpr"><small>กล้องป้ายทะเบียน (LPR)</small><b>'+(seen?esc(seen.plateNumber):'—')+'</b><small>'+(seen?'อ่านล่าสุด '+esc(fmtTs(seen.ts)):'ยังไม่เคยอ่านป้ายคู่กับกล่องที่ประตูนี้')+'</small></div>');
   gpHtml($('#gpDirections'),(auto||!ready)?'':
     (info.type!=='out'?'<button type="button" class="gp-dir" onclick="gpDirection(\'in\')">⬇ ขาเข้า</button>':'')
     +(info.type!=='in'?'<button type="button" class="gp-dir out" onclick="gpDirection(\'out\')">⬆ ขาออก</button>':''));
@@ -18076,7 +18079,7 @@ function settingsGoDevices(){
   var h='<div class="mhead">'+settingsBackBtn('settingsGoHome')+'<h3>อุปกรณ์</h3>'+settingsCloseX()+'</div>'
     +'<div class="mbody">'
     +settingsRow(SICON_PDA,'เชื่อมต่อ PDA','ตั้งค่าที่อยู่เซิร์ฟเวอร์ให้เครื่อง PDA ผ่าน QR','closeModal();setTimeout(openPdaConnectModal,120);')
-    +settingsRow(SICON_DEVICE,'LPR Camera','จัดการการเชื่อมต่อและการตั้งค่า LPR Webhook','closeModal();setTimeout(openLprManagementModal,120);')
+    +(window.Systems.can(currentSystem(),'lpr')?settingsRow(SICON_DEVICE,'LPR Camera','จัดการการเชื่อมต่อและการตั้งค่า LPR Webhook','closeModal();setTimeout(openLprManagementModal,120);'):'')
     +'</div>'
     +'<div class="mfoot"><button class="btn ghost" onclick="settingsGoHome()">ย้อนกลับ</button></div>';
   openModal(h);
