@@ -33,6 +33,14 @@
       settings: ['data'],
       modes: { in: ['rfid'], out: ['manual', 'excel'] },
     },
+    /* Stock only: no gates, no plate report. Handhelds follow this too. */
+    inventory: {
+      name: 'Inventory', home: 'overview',
+      tabs: ['overview', 'inventory', 'track', 'reports', 'setup'],
+      labels: { overview: 'ภาพรวม' },
+      without: ['manualReceive', 'plateReport', 'gate'],
+      pda: true,
+    },
     full: { name: 'ครบทุกฟีเจอร์', home: 'overview' },
   };
   function get(id) { return Object.prototype.hasOwnProperty.call(LIST, id) ? LIST[id] : LIST.full; }
@@ -42,9 +50,12 @@
     [/^ประตูมีเจ้าหน้าที่$/, 'Attended gate'],
     [/^ประตูทิศเดียว$/, 'One-way gate'],
     [/^ครบทุกฟีเจอร์$/, 'All features'],
+    [/^Inventory$/, 'Inventory'],
+    [/^ภาพรวม คลังกล่อง ติดตาม รายงาน ตั้งค่า$/, 'Overview, stock, tracking, reports, setup'],
+    [/^ไม่มีประตู$/, 'No gates'],
     [/^เลือกระบบ$/, 'Choose a system'],
     [/^เปลี่ยนระบบ$/, 'Switch system'],
-    [/^กดการ์ดเพื่อเริ่ม · หรือกดเลข 1–5 บนแป้นพิมพ์$/, 'Click a card to start · or press 1–5'],
+    [/^กดการ์ดเพื่อเริ่ม · หรือกดเลข 1–6 บนแป้นพิมพ์$/, 'Click a card to start · or press 1–5'],
     [/^แฮนออน$/, 'Hanon'],
     [/^รับเข้า$/, 'Receive'],
     [/^FX9600 อัตโนมัติ$/, 'FX9600, automatic'],

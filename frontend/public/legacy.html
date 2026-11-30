@@ -2395,7 +2395,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 <script src="/legacy-sync.js"></script>
 <script src="/pda-device.js?v=20261127-1"></script>
 <script src="/overdue.js?v=20261126"></script>
-<script src="/systems.js?v=20261127-5"></script>
+<script src="/systems.js?v=20261130-1"></script>
 <script src="/gate-view.js?v=20261127-7"></script>
 <script src="/readiness.js?v=20261127-4"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -2416,7 +2416,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 <div id="systemPicker" class="no-print" role="dialog" aria-modal="true" aria-labelledby="systemPickerTitle" hidden>
   <div class="sp-inner">
     <h2 id="systemPickerTitle">เลือกระบบ</h2>
-    <p class="sp-hint">กดการ์ดเพื่อเริ่ม · หรือกดเลข 1–5 บนแป้นพิมพ์</p>
+    <p class="sp-hint">กดการ์ดเพื่อเริ่ม · หรือกดเลข 1–6 บนแป้นพิมพ์</p>
     <div class="sp-cards">
       <button type="button" class="sp-card sp-main" data-system-card="rfidgate" onclick="chooseSystem('rfidgate')">
         <span class="sp-key">1</span><span class="sp-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 8.5a5 5 0 0 1 7 0M6 6a8.5 8.5 0 0 1 12 0M11 12a1.5 1.5 0 1 1 2 0M12 13.5V21"/></svg></span>
@@ -2452,6 +2452,14 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
         <b>ครบทุกฟีเจอร์</b>
         <span class="sp-flow"><i>ใช้ได้</i><em>ภาพรวม คลังกล่อง ติดตาม ตั้งค่า</em></span>
         <span class="sp-flow"><i>ประตู</i><em>ทุกวิธีรับและส่ง</em></span>
+        <span class="sp-go">เริ่มใช้ ›</span>
+      </button>
+
+      <button type="button" class="sp-card" data-system-card="inventory" onclick="chooseSystem('inventory')">
+        <span class="sp-key">6</span><span class="sp-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4-8-4z"/><path d="M4 7v10l8 4 8-4V7M12 11v10"/></svg></span>
+        <b>Inventory</b>
+        <span class="sp-flow"><i>ใช้ได้</i><em>ภาพรวม คลังกล่อง ติดตาม รายงาน ตั้งค่า</em></span>
+        <span class="sp-flow"><i>ประตู</i><em>ไม่มีประตู</em></span>
         <span class="sp-go">เริ่มใช้ ›</span>
       </button>
     </div>
@@ -8552,6 +8560,19 @@ function rdGo(go,arg){
 window.rdGo=rdGo;window.renderReadiness=renderReadiness;
 
 /* ===== เลือกระบบ ===== */
+/* The installation-wide system from the server. Falls back to this browser's
+   own last choice when the server cannot be reached or nobody is signed in. */
+function loadActiveSystem(){
+  return apiFetch('/api/system/active',{headers:authHeaders()})
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(function(d){
+      if(d&&window.Systems.valid(d.systemId)){
+        window.activeSystem=d.systemId;
+        try{localStorage.setItem('smarttrace_system',d.systemId);}catch(e){}
+      }
+    })
+    .catch(function(){});
+}
 function currentSystem(){
   if(window.activeSystem===undefined){try{window.activeSystem=localStorage.getItem('smarttrace_system')||'';}catch(e){window.activeSystem='';}}
   return window.activeSystem;
@@ -8577,6 +8598,9 @@ function chooseSystem(id){
   if(!window.Systems.valid(id))return;
   window.activeSystem=id;
   try{localStorage.setItem('smarttrace_system',id);}catch(e){}
+  /* One system for the whole installation: the server holds it, so the web
+     and every PDA follow the same choice. */
+  apiFetch('/api/system/active',{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({systemId:id})}).catch(function(){});
   closeSystemPicker();applySystem();
   if(window.Systems.allowsTab(id,'gatein'))applyGateInEntryMode(uiPrefGet('gateInEntryMode','manual'),false);
   if(window.Systems.allowsTab(id,'gateout'))applyGateOutEntryMode(uiPrefGet('gateOutMode','manual'),false);
@@ -18481,6 +18505,8 @@ loadFromServer().then(function(){
   return rbacBoot();
 }).then(function(){
   return loadBranding();
+}).then(function(){
+  return loadActiveSystem();
 }).then(function(){
    restoreUiPrefs();
    restoreLastTab();

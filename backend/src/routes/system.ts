@@ -6,6 +6,8 @@ import { effectivePermissions } from '../lib/effectivePermissions.js';
 import { SUPER_ADMIN_KEY } from '../lib/permissions.js';
 import { clearMovementHistory, wipeSystem } from '../services/systemWipe.js';
 import { writeAuditLog } from '../services/audit.js';
+import { activeSystem } from '../db/schema.js';
+import { eq } from 'drizzle-orm';
 
 export const systemRouter = Router();
 
@@ -68,6 +70,39 @@ systemRouter.post(
       after: { keptEmployeeIds: result.keptEmployeeIds },
     });
     res.json({ ok: true, keptEmployeeIds: result.keptEmployeeIds });
+  }),
+);
+
+/** Systems the web picker can choose. Keep in step with frontend/public/systems.js. */
+export const SYSTEM_IDS = ['gate1', 'gate2', 'gate3', 'rfidgate', 'inventory', 'full'] as const;
+export type SystemId = (typeof SYSTEM_IDS)[number];
+
+/** The one system the installation runs as — the web and every PDA read this. */
+systemRouter.get(
+  '/active',
+  requireAuth,
+  asyncHandler(async (_req, res) => {
+    const [row] = await getDb().select().from(activeSystem).where(eq(activeSystem.id, 1));
+    res.json({ systemId: row?.systemId ?? 'full', updatedBy: row?.updatedBy ?? null, updatedAt: row?.updatedAt ?? null });
+  }),
+);
+
+systemRouter.put(
+  '/active',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const systemId = String(req.body?.systemId ?? '');
+    if (!(SYSTEM_IDS as readonly string[]).includes(systemId)) {
+      return res.status(400).json({ error: 'invalid_system', message: 'ไม่รู้จักระบบนี้' });
+    }
+    const db = getDb();
+    const username = req.user!.username;
+    const now = new Date();
+    await db
+      .insert(activeSystem)
+      .values({ id: 1, systemId, updatedBy: username, updatedAt: now })
+      .onConflictDoUpdate({ target: activeSystem.id, set: { systemId, updatedBy: username, updatedAt: now } });
+    res.json({ ok: true, systemId });
   }),
 );
 

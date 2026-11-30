@@ -281,6 +281,17 @@ CREATE TABLE IF NOT EXISTS warehouse_3d_settings (
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- The one system this installation is running as (gate1, gate2, gate3,
+-- rfidgate, inventory, full). Shared by the web app and every PDA, so one
+-- choice on the web is what the handhelds follow.
+CREATE TABLE IF NOT EXISTS active_system (
+  id          INTEGER PRIMARY KEY CHECK (id = 1),
+  system_id   TEXT NOT NULL DEFAULT 'full',
+  updated_by  TEXT,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO active_system (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS locations (
   code       TEXT PRIMARY KEY,
   wh         TEXT,

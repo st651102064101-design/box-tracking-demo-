@@ -290,6 +290,14 @@ export const warehouse3dSettings = pgTable('warehouse_3d_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Single row: which system this installation runs as. See schema.sql. */
+export const activeSystem = pgTable('active_system', {
+  id: integer('id').primaryKey(),
+  systemId: text('system_id').notNull().default('full'),
+  updatedBy: text('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const locations = pgTable('locations', {
   code: text('code').primaryKey(),
   wh: text('wh'),
