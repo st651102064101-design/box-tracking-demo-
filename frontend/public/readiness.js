@@ -6,9 +6,11 @@
 
   function devices(s) {
     var out = [], readers = s.readers;
-    if (!readers) out.push(item('wait', 'กำลังตรวจเครื่องอ่าน FX9600'));
-    else if (!readers.length) out.push(item('bad', 'ยังไม่ผูก FX9600 กับประตูใดเลย', 'bind'));
-    else {
+    /* A system without FX9600 has no reader to wait for, bind, or check. */
+    if (s.hasRfid === false) readers = null;
+    if (s.hasRfid !== false && !readers) out.push(item('wait', 'กำลังตรวจเครื่องอ่าน FX9600'));
+    else if (s.hasRfid !== false && !readers.length) out.push(item('bad', 'ยังไม่ผูก FX9600 กับประตูใดเลย', 'bind'));
+    else if (readers) {
       var silent = readers.filter(function (r) { return !r.online; });
       silent.forEach(function (r) { out.push(item('bad', 'FX9600 ประตู ' + r.gate + ' ไม่ตอบสนอง', 'bind', r.gate)); });
       if (!silent.length) out.push(item('ok', 'FX9600 พร้อม ' + readers.length + ' ประตู'));

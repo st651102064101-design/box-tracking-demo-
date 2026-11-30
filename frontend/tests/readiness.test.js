@@ -102,3 +102,14 @@ describe('the panel in English', () => {
     expect(translate('FX9600 ประตู 4 ไม่ตอบสนอง')).toBe('FX9600 at gate 4 is not responding');
   });
 });
+
+describe('Inventory has no FX9600 or LPR to check', () => {
+  const inventory = { hasRfid: false, needsLpr: false, readers: null, lprGates: [] };
+
+  it('does not ask for readers, binding, or LPR data', () => {
+    const r = run(inventory);
+    const devices = r.groups.find((g) => g.id === 'devices').items.map((i) => i.text).join(' | ');
+    expect(devices).not.toMatch(/FX9600|LPR/);
+    expect(r.level).not.toBe('wait');
+  });
+});

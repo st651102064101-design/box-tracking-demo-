@@ -2400,7 +2400,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 <script src="/overdue.js?v=20261126"></script>
 <script src="/systems.js?v=20261130-3"></script>
 <script src="/gate-view.js?v=20261127-7"></script>
-<script src="/readiness.js?v=20261127-4"></script>
+<script src="/readiness.js?v=20261130-5"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
@@ -8533,8 +8533,8 @@ function renderReadiness(){
   else if(rdServer.review===null)rdLoadServer();
   var count=function(status){return all.filter(function(b){return b.status===status;}).length;};
   var result=window.Readiness.assess({
-    needsLpr:sys!=='rfidgate',needsPda:window.Systems.can(sys,'pda'),pdaOptional:window.Systems.valid(sys)&&sys!=='full',unattended:window.Systems.unattended(sys),
-    readers:rdReaders(),lprGates:rdLprGates(),
+    hasRfid:window.Systems.can(sys,'rfid'),needsLpr:sys!=='rfidgate'&&window.Systems.can(sys,'lpr'),needsPda:window.Systems.can(sys,'pda'),pdaOptional:window.Systems.valid(sys)&&sys!=='full',unattended:window.Systems.unattended(sys),
+    readers:window.Systems.can(sys,'rfid')?rdReaders():null,lprGates:rdLprGates(),
     pda:pdaDeviceLoaded?pdaDeviceRegistry.map(function(d){return {name:d.name||'PDA',online:d.online===true,sleeping:d.state==='sleeping'};}):null,
     boxes:{ready:all.filter(function(b){return b.status==='warehouse'&&b.labeled!==false;}).length,hold:count('hold'),damage:count('damage'),lost:count('lost'),overdue:all.filter(isOverdue).length},
     customers:Object.keys(S.customers||{}).length,
