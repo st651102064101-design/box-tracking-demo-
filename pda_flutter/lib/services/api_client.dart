@@ -202,6 +202,13 @@ class ApiClient {
     return body;
   }
 
+  /// GET /api/system/active -> the system the web picked for the installation.
+  Future<String?> getActiveSystem() async {
+    final r = await _send(() => http.get(_u('/api/system/active'), headers: _headers))
+        as Map<String, dynamic>;
+    return r['systemId'] as String?;
+  }
+
   /// GET /api/state/pda -> bounded snapshot for the handheld.
   Future<Map<String, dynamic>> getState() async {
     return await _send(
