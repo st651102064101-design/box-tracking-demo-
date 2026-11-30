@@ -101,7 +101,7 @@ interface Operator {
  * `employeeId` stays optional so server-side integrations and the legacy web
  * UI, which only ever had a free-text recorder, keep working unchanged.
  */
-async function resolveOperator(
+export async function resolveOperator(
   db: DB,
   employeeId: string | undefined,
   recorder: string | undefined,

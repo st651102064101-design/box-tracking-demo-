@@ -12,6 +12,7 @@ import { boxSize, fitsSlot, tooBigMessage } from '../lib/boxFit.js';
 import { writeAuditLog } from '../services/audit.js';
 import { boxGeometryValues } from '../services/warehouseGeometry.js';
 import { bump } from '../lib/bus.js';
+import { resolveOperator } from '../services/gate.js';
 
 /** Read-only box queries (real reporting API alongside the state bridge). */
 export const boxesRouter = Router();
@@ -315,6 +316,9 @@ const putawaySchema = z.object({
   // visual location with the inventory record so a reload never moves a box
   // chosen on the right back to the default left position.
   side: z.enum(['left', 'right']).optional(),
+  // Who is standing at the shelf; the name is looked up from the id.
+  employeeId: z.string().optional(),
+  recorder: z.string().optional(),
 });
 
 /**
@@ -322,8 +326,8 @@ const putawaySchema = z.object({
  * receiving from a supplier, and also how a box already in the warehouse
  * gets relocated. Mirrors legacy.html's putaway modal (`wasPendingPutaway`
  * in that file's own handler), including the same distinction it draws: a
- * box moving out of 'pending' for the first time logs `dir:'putaway'`,
- * anything already 'warehouse' being moved again logs `dir:'relocate'`.
+ * box reaching a shelf for the first time logs `dir:'putaway'`, one that was
+ * already on a shelf logs `dir:'relocate'`.
  */
 boxesRouter.post(
   '/:tag/putaway',
@@ -331,6 +335,10 @@ boxesRouter.post(
   asyncHandler((req, res) => withStockLock(async () => {
     const input = putawaySchema.parse(req.body);
     const db = getDb();
+    // Before the transaction: the lookup uses its own connection.
+    const operator = input.employeeId
+      ? await resolveOperator(db, input.employeeId, input.recorder)
+      : { employeeId: '', recorder: req.user!.username };
     const data = await db.transaction(async (tx) => {
       const [box] = await tx.select().from(boxes).where(eq(boxes.tag, req.params.tag));
       if (!box) throw httpError(404, 'ไม่พบกล่อง', 'box_not_found');
@@ -416,7 +424,10 @@ boxesRouter.post(
         }
       }
 
-      const wasPending = box.status === 'pending';
+      /* Putaway is the first trip to a shelf: still pending, or received into
+         the warehouse with no zone/rack yet. Anything shelved is a relocate. */
+      const from = (box.location ?? {}) as Record<string, unknown>;
+      const firstShelving = box.status === 'pending' || (!from.zone && !from.rack);
       const ts = new Date().toISOString();
       const location = {
         wh: input.wh,
@@ -430,7 +441,14 @@ boxesRouter.post(
       const prevHistory = Array.isArray(box.history) ? (box.history as unknown[]) : [];
       const history = [
         ...prevHistory,
-        { dir: wasPending ? 'putaway' : 'relocate', ts, wh: input.wh, loc: location, recorder: req.user!.username },
+        {
+          dir: firstShelving ? 'putaway' : 'relocate',
+          ts,
+          wh: input.wh,
+          loc: location,
+          recorder: operator.recorder,
+          ...(operator.employeeId ? { employeeId: operator.employeeId } : {}),
+        },
       ];
       const nextData = {
         ...(box.data as Record<string, unknown>),

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../src/db/client.js';
-import { boxes, racks, slots, warehouses } from '../src/db/schema.js';
+import { boxes, employees, racks, slots, warehouses } from '../src/db/schema.js';
 import { auth, bootstrap, type TestCtx } from './helpers.js';
 
 let ctx: TestCtx;
@@ -23,7 +23,12 @@ beforeAll(async () => {
       data: { barcode: 'SLOT-BLOCKED', reportedFullAt: new Date().toISOString() },
     },
   ]);
+  await db.insert(employees).values({ id: 'EMP-PUT', name: 'Somsri Shelver', data: { status: 'active' } });
   await db.insert(boxes).values([
+    {
+      tag: 'STAGED-01', status: 'warehouse', labeled: true,
+      location: {}, data: { tag: 'STAGED-01', status: 'warehouse', labeled: true },
+    },
     {
       tag: 'PUT-01', status: 'pending', labeled: true,
       location: { wh: 'WH-3D', staging: true }, data: { tag: 'PUT-01', status: 'pending', labeled: true },
@@ -128,5 +133,17 @@ describe('inventory-only 3D putaway consistency', () => {
     expect(view.body.boxes).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'HOLD-01', status: 'hold', slotId: 'SLOT-02' }),
     ]));
+  });
+
+  it('logs a received box with no shelf as putaway, under the signed-in employee', async () => {
+    const response = await request(ctx.app)
+      .post('/api/boxes/STAGED-01/putaway')
+      .set(auth(ctx.token))
+      // No exact slot: only the history entry is under test here.
+      .send({ wh: 'WH-3D', zone: 'A', rack: 'R-01', employeeId: 'EMP-PUT', recorder: 'typed name' });
+    expect(response.status).toBe(200);
+    expect(response.body.history.at(-1)).toMatchObject({
+      dir: 'putaway', recorder: 'Somsri Shelver', employeeId: 'EMP-PUT',
+    });
   });
 });
