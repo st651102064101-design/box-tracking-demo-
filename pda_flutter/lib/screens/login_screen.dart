@@ -317,10 +317,9 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
               children: [
                 Text('เพื่ออนุมัติการตั้ง PIN ใหม่ให้ ${e.name}'),
                 const SizedBox(height: 12),
-                TextField(
+                ScanFirstField(
                   controller: controller,
                   autofocus: true,
-                  textCapitalization: TextCapitalization.characters,
                   decoration: const InputDecoration(labelText: 'บัตรหัวหน้า'),
                   onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
                 ),

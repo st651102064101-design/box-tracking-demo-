@@ -406,13 +406,10 @@ class _BoxRegisterScreenState extends State<BoxRegisterScreen> {
           ),
           const SizedBox(height: 12),
           const FieldLabel('บาร์โค้ดกล่องใหม่ *'),
-          TextField(
+          ScanFirstField(
             controller: _tagCtrl,
             focusNode: _tagFocus,
             autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            autocorrect: false,
-            enableSuggestions: false,
             enabled: !_creating,
             onSubmitted: (_) => _submitCreate(),
             style: const TextStyle(

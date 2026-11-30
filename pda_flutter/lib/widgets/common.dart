@@ -615,6 +615,94 @@ class Caption extends StatelessWidget {
       );
 }
 
+/// A field fed by the imager: it can hold focus without raising the soft
+/// keyboard. The keyboard appears only when the operator taps the field, and
+/// goes away again once they tap elsewhere or the field loses focus.
+class ScanFirstField extends StatefulWidget {
+  final TextEditingController controller;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final bool? enabled;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final TextStyle? style;
+  final InputDecoration? decoration;
+
+  const ScanFirstField({
+    super.key,
+    required this.controller,
+    this.focusNode,
+    this.autofocus = false,
+    this.enabled,
+    this.onChanged,
+    this.onSubmitted,
+    this.style,
+    this.decoration,
+  });
+
+  @override
+  State<ScanFirstField> createState() => _ScanFirstFieldState();
+}
+
+class _ScanFirstFieldState extends State<ScanFirstField> {
+  FocusNode? _own;
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+  bool _typing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocus);
+  }
+
+  void _onFocus() {
+    if (!_focus.hasFocus && _typing && !_switching && mounted) {
+      setState(() => _typing = false);
+    }
+  }
+
+  bool _switching = false;
+
+  /// Android only picks up a new keyboard type on a fresh input connection.
+  void _setTyping(bool value) {
+    if (_typing == value) return;
+    _switching = true;
+    setState(() => _typing = value);
+    _focus.unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _switching = false;
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.removeListener(_onFocus);
+    _own?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: widget.controller,
+      focusNode: _focus,
+      autofocus: widget.autofocus,
+      enabled: widget.enabled,
+      keyboardType: _typing ? TextInputType.text : TextInputType.none,
+      onTap: () => _setTyping(true),
+      onTapOutside: (_) => _setTyping(false),
+      textCapitalization: TextCapitalization.characters,
+      autocorrect: false,
+      enableSuggestions: false,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      style: widget.style,
+      decoration: widget.decoration,
+    );
+  }
+}
+
 /// The only way to put a location onto a box anywhere in this app: scan the
 /// barcode physically stuck to that shelf.
 ///
@@ -754,13 +842,10 @@ class _LocationScanFieldState extends State<LocationScanField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextField(
+        ScanFirstField(
           controller: _ctrl,
           focusNode: _focus,
           autofocus: widget.autofocus,
-          textCapitalization: TextCapitalization.characters,
-          autocorrect: false,
-          enableSuggestions: false,
           onChanged: _onChanged,
           onSubmitted: _resolve,
           style: const TextStyle(

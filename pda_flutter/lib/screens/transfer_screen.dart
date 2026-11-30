@@ -477,7 +477,6 @@ class _TransferScreenState extends State<TransferScreen> {
     return [
       TextField(
         controller: _listSearchCtrl,
-        autofocus: true,
         textCapitalization: TextCapitalization.characters,
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
