@@ -33,14 +33,14 @@
       settings: ['data'],
       modes: { in: ['rfid'], out: ['manual', 'excel'] },
     },
-    /* Stock only: no gates, no plate report. Handhelds follow this too. */
+    /* Stock, plus inbound and outbound by hand or Excel. No FX9600/LPR gate. */
     inventory: {
       name: 'Inventory', home: 'overview',
       tabs: ['overview', 'gateout', 'gatein', 'inventory', 'track', 'reports', 'setup'],
       labels: { overview: 'ภาพรวม' },
-      /* Hand entry only: no FX9600 reader and no gate-side staff step. */
-      modes: { in: ['manual'], out: ['manual', 'excel'] },
       without: ['plateReport'],
+      modes: { in: ['manual', 'excel'], out: ['manual', 'excel'] },
+      pda: true,
     },
     full: { name: 'ครบทุกฟีเจอร์', home: 'overview' },
   };
@@ -55,7 +55,9 @@
     [/^รับเข้า\/ออก$/, 'In / out'],
     [/^ยิงมือ · Import Excel$/, 'Hand scan · Import Excel'],
     [/^ภาพรวม รับเข้า จ่ายออก คลังกล่อง ติดตาม รายงาน ตั้งค่า$/, 'Overview, in, out, stock, tracking, reports, setup'],
-    [/^ไม่มีประตู$/, 'No gates'],
+    [/^ภาพรวม คลังกล่อง ติดตาม รายงาน ตั้งค่า$/, 'Overview, stock, tracking, reports, setup'],
+    [/^รับ\/ส่ง$/, 'In/out'],
+    [/^ยิงมือ · Excel$/, 'By hand or Excel'],
     [/^เลือกระบบ$/, 'Choose a system'],
     [/^เปลี่ยนระบบ$/, 'Switch system'],
     [/^กดการ์ดเพื่อเริ่ม · หรือกดเลข 1–6 บนแป้นพิมพ์$/, 'Click a card to start · or press 1–5'],
