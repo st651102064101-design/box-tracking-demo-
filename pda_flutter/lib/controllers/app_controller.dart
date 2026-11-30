@@ -1129,6 +1129,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       case Screen.track:
       case Screen.transfer:
       case Screen.putaway:
+        return shelfStep ? ScanInputMode.barcode : scanInputMode;
       case Screen.cycleCount:
         return scanInputMode;
       case Screen.rfidInput:
@@ -1635,9 +1636,22 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// are not on a shelf yet.
   void goPutaway() => _goShelve(Screen.putaway);
 
+  /// Putaway / move, after an RFID sweep: the boxes are chosen and the trigger
+  /// now has to read the shelf barcode, without dropping what was found.
+  bool shelfStep = false;
+
+  void setShelfStep(bool value) {
+    if (shelfStep == value) return;
+    shelfStep = value;
+    if (value) rfid.stopInventory();
+    _syncBarcodeScannerForScreen();
+    notifyListeners();
+  }
+
   void _goShelve(Screen s) {
     if (receiveShipOnly) return;
     screen = s;
+    shelfStep = false;
     transferRfidHits.clear();
     _syncBarcodeScannerForScreen();
     notifyListeners();
@@ -2628,6 +2642,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         break;
       case Screen.transfer:
       case Screen.putaway:
+        if (shelfStep) break; // the list is settled while shelving it
         // Same accumulate-distinct-tags shape as Screen.track above — a
         // bulk transfer sweep should list every box the trigger has swept
         // over, not resolve to just one. Only accepted while status is

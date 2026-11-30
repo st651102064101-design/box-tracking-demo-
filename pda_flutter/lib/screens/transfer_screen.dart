@@ -66,7 +66,8 @@ class _TransferScreenState extends State<TransferScreen> {
   /// one per shelf, which is also what actually happens physically.
   Map<String, String>? _bulkDest;
 
-  AppController get _c => context.read<AppController>();
+  // Kept from initState: dispose may no longer look anything up in context.
+  late final AppController _c = context.read<AppController>();
 
   String get _scanPrompt => widget.putaway
       ? 'ยิงบาร์โค้ดกล่องที่จะจัดเก็บ'
@@ -108,6 +109,10 @@ class _TransferScreenState extends State<TransferScreen> {
     // surviving into the next one.
     _c.rfid.stopInventory();
     _c.transferRfidHits.clear();
+    _c.shelfStep = false;
+    if (identical(_c.systemBackOverride, _backToSweep)) {
+      _c.systemBackOverride = null;
+    }
     super.dispose();
   }
 
@@ -120,6 +125,16 @@ class _TransferScreenState extends State<TransferScreen> {
     _bulkDest = null;
     _bulkError = null;
     setState(() {});
+  }
+
+  void _backToSweep() => _c.setShelfStep(false);
+
+  void _openShelfStep() {
+    setState(() {
+      _bulkDest = null;
+      _bulkError = null;
+    });
+    _c.setShelfStep(true);
   }
 
   // ── barcode: single target ────────────────────────────────────────────
@@ -216,6 +231,7 @@ class _TransferScreenState extends State<TransferScreen> {
         _bulkDest = null;
         _bulkSaving = false;
       });
+      c.setShelfStep(false);
     } else {
       setState(() {
         _bulkError =
@@ -231,6 +247,15 @@ class _TransferScreenState extends State<TransferScreen> {
     final loc = context.watch<LocaleController>();
     final bottom = MediaQuery.of(context).padding.bottom;
     final isRfid = c.scanInputMode == ScanInputMode.rfid;
+    final shelving = isRfid && c.shelfStep;
+    final found =
+        c.transferRfidHits.where((t) => !_excluded.contains(t)).length;
+    // While shelving, back returns to the sweep instead of leaving.
+    if (shelving) {
+      c.systemBackOverride = _backToSweep;
+    } else if (identical(c.systemBackOverride, _backToSweep)) {
+      c.systemBackOverride = null;
+    }
 
     return ScanCapture(
       // Only while the single-box step is actually waiting for one. The list
@@ -240,7 +265,7 @@ class _TransferScreenState extends State<TransferScreen> {
       onScan: _resolve,
       child: AutoHideHeader(
         header: StickyHeader(
-          onBack: c.backToHome,
+          onBack: shelving ? _backToSweep : c.backToHome,
           title: Text(loc.t(widget.putaway ? 'จัดเก็บเข้าชั้น' : 'ย้ายตำแหน่ง')),
           subtitle: Text(widget.putaway
               ? '${loc.t('รอจัดเก็บ')} ${_candidates(c).length} ${loc.t('กล่อง')}'
@@ -254,15 +279,27 @@ class _TransferScreenState extends State<TransferScreen> {
               child: ListView(
                 padding: EdgeInsets.fromLTRB(16, 15, 16, bottom + 20),
                 children: [
-                  _modeToggle(c, loc),
-                  const SizedBox(height: 11),
+                  if (!shelving) ...[
+                    _modeToggle(c, loc),
+                    const SizedBox(height: 11),
+                  ],
                   if (!isRfid)
                     ..._barcodeBody(c, loc)
+                  else if (shelving)
+                    ..._shelfBody(c, loc)
                   else
                     ..._rfidBody(c, loc),
                 ],
               ),
             ),
+            // Pinned under the list so it is reachable however many were read.
+            if (isRfid && !shelving && found > 0)
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, bottom + 12),
+                child: _bigButton(
+                    '${loc.t(widget.putaway ? 'จัดเก็บลงแร็ค' : 'ย้ายไปแร็ค')} ($found)',
+                    _openShelfStep),
+              ),
           ],
         ),
       ),
@@ -580,35 +617,6 @@ class _TransferScreenState extends State<TransferScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Panel(
-          padding: const EdgeInsets.all(14),
-          radius: 16,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('${loc.t('ตำแหน่งใหม่ (ทั้งหมด)')} · ${c.selWhName}',
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              Text(
-                  loc.t(
-                      'ทั้งชุดไปที่ช่องเดียวกัน — ถ้าคนละช่อง ให้กวาดแยกทีละช่อง'),
-                  style: TextStyle(fontSize: 11, color: C.faint)),
-              const SizedBox(height: 10),
-              if (_bulkDest == null)
-                LocationScanField(
-                  controller: c,
-                  loc: loc,
-                  autofocus: false,
-                  onConfirmed: (l) => setState(() => _bulkDest = l),
-                )
-              else
-                _confirmedLocationCard(
-                    loc, _bulkDest!, () => setState(() => _bulkDest = null)),
-            ],
-          ),
-        ),
         const SizedBox(height: 10),
         ...hits.map((tag) {
           final b = c.S?.box(tag);
@@ -663,32 +671,81 @@ class _TransferScreenState extends State<TransferScreen> {
             ),
           );
         }),
-        if (_bulkError != null) ...[
-          const SizedBox(height: 10),
-          Text(_bulkError!,
-              style: TextStyle(fontSize: 12.5, color: C.red, height: 1.4)),
-        ],
-        const SizedBox(height: 6),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: (selected.isEmpty || _bulkDest == null || _bulkSaving)
-                ? null
-                : _submitBulk,
-            style: FilledButton.styleFrom(
-              backgroundColor: C.ink,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-            child: Text(_bulkSaving
-                ? '${loc.t('กำลังบันทึก…')} ($_bulkDone/${selected.length})'
-                : '${loc.t(widget.putaway ? 'จัดเก็บทั้งหมด' : 'ย้ายทั้งหมด')} (${selected.length})'),
-          ),
-        ),
       ],
     ];
   }
+
+  /// Step two of an RFID putaway/move: one shelf scan for everything chosen.
+  List<Widget> _shelfBody(AppController c, LocaleController loc) {
+    final selected =
+        c.transferRfidHits.where((t) => !_excluded.contains(t)).toList();
+    return [
+      Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${selected.length} ${loc.t('กล่อง')} · ${c.selWhName}',
+                style:
+                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(selected.join(', '),
+                style: TextStyle(
+                    fontSize: 12, color: C.muted, fontFamily: 'monospace')),
+            const SizedBox(height: 12),
+            Text(
+                loc.t(
+                    'ทั้งชุดไปที่ช่องเดียวกัน — ถ้าคนละช่อง ให้กวาดแยกทีละช่อง'),
+                style: TextStyle(fontSize: 11.5, color: C.faint)),
+            const SizedBox(height: 10),
+            if (_bulkDest == null)
+              LocationScanField(
+                controller: c,
+                loc: loc,
+                onConfirmed: (l) => setState(() => _bulkDest = l),
+              )
+            else
+              _confirmedLocationCard(
+                  loc, _bulkDest!, () => setState(() => _bulkDest = null)),
+            if (_bulkError != null) ...[
+              const SizedBox(height: 10),
+              Text(_bulkError!,
+                  style: TextStyle(fontSize: 12.5, color: C.red, height: 1.4)),
+            ],
+            const SizedBox(height: 14),
+            _bigButton(
+              _bulkSaving
+                  ? '${loc.t('กำลังบันทึก…')} ($_bulkDone/${selected.length})'
+                  : '${loc.t(widget.putaway ? 'ยืนยันจัดเก็บ' : 'ยืนยันย้ายตำแหน่ง')} (${selected.length})',
+              (selected.isEmpty || _bulkDest == null || _bulkSaving)
+                  ? null
+                  : _submitBulk,
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      Center(
+        child: TextButton(
+          onPressed: _bulkSaving ? null : _backToSweep,
+          child: Text(loc.t('กลับไปยิง RFID ต่อ')),
+        ),
+      ),
+    ];
+  }
+
+  Widget _bigButton(String label, VoidCallback? onPressed) => SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: onPressed,
+          style: FilledButton.styleFrom(
+            backgroundColor: C.ink,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12)),
+          ),
+          child: Text(label),
+        ),
+      );
 
   /// A scanned destination, shown back with a way to clear it. Clearing
   /// returns to the scan field — the only route to a location on this screen.
