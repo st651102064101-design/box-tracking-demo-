@@ -119,7 +119,7 @@ class TagMemory {
       }
       return hex;
     }
-    final hex = asText ? textToHex(raw) : padToWords(normalizeHex(raw));
+    final hex = asText ? epcTextToHex(raw) : padToWords(normalizeHex(raw));
     if (bank == TagBank.epc) {
       final words = hex.length ~/ 4;
       if (words < 1 || words > 31) {
@@ -141,6 +141,25 @@ class TagMemory {
       throw const TagMemoryException('Access password ต้องเป็น HEX 8 ตัว');
     }
     return hex;
+  }
+
+  /// EPC width the box codes are written at: 96 bits, the same as the
+  /// server's `encodeBarcodeToEpcHex`. The barcode sits right-aligned with
+  /// zero bytes in front, so `box-009` reads back as `000000…626F782D303039`.
+  static const epcTextBytes = 12;
+
+  /// ASCII barcode as EPC HEX, left-padded with 00 bytes to [epcTextBytes].
+  static String epcTextToHex(String text) {
+    final bytes = utf8.encode(text);
+    if (bytes.length > epcTextBytes) {
+      throw TagMemoryException(
+          'ข้อความยาว ${bytes.length} ไบต์ เกิน $epcTextBytes ไบต์ของ EPC 96 บิต');
+    }
+    final body = bytes
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join()
+        .toUpperCase();
+    return body.padLeft(epcTextBytes * 2, '0');
   }
 
   /// "E200 6811 …" — groups of four for reading on a small screen.

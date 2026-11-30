@@ -45,8 +45,16 @@ void main() {
       expect(TagBank.reserved.writable, isTrue);
     });
 
-    test('EPC accepts text or HEX and pads to words', () {
-      expect(TagMemory.writeData(TagBank.epc, 'BOX-1', asText: true), '424F582D3100');
+    test('EPC text is right-aligned with zero bytes in front, 96 bits', () {
+      expect(TagMemory.writeData(TagBank.epc, 'box-009', asText: true),
+          '0000000000626F782D303039');
+      expect(TagMemory.writeData(TagBank.epc, 'BOX-1', asText: true),
+          '00000000000000424F582D31');
+      expect(() => TagMemory.writeData(TagBank.epc, 'X' * 13, asText: true),
+          throwsA(isA<TagMemoryException>()));
+    });
+
+    test('EPC HEX pads on the right to whole words', () {
       expect(TagMemory.writeData(TagBank.epc, 'e28011', asText: false), 'E2801100');
     });
 
