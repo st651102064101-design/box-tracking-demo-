@@ -359,6 +359,8 @@ class LocaleController extends ChangeNotifier {
     'ตรวจนับ': 'Cycle Count',
     'ค้นหา/เรดาร์': 'Search / Radar',
     'เมนูอื่นๆ': 'More',
+    'ยิงบาร์โค้ดกล่องที่จะจัดเก็บ': 'Scan the box to put away',
+    'ยังไม่พบกล่อง — เหนี่ยวไกกวาดเหนือกองกล่องที่จะจัดเก็บ': 'No boxes yet — pull the trigger over the boxes to put away',
     'จัดเก็บเข้าชั้น': 'Putaway',
     'ยืนยันจัดเก็บ': 'Confirm putaway',
     'จัดเก็บทั้งหมด': 'Put away all',

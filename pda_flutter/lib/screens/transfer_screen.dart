@@ -12,7 +12,7 @@ import '../widgets/common.dart';
 import '../widgets/scan_capture.dart';
 
 /// "ย้ายตำแหน่ง" — relocate boxes already sitting in the warehouse to a new
-/// zone/rack/shelf/slot. Reuses [ApiClient.putawayBox] (the same call
+/// zone/rack/shelf/slot. Reuses [AppController.putawayBox] (the same call
 /// BoxRegisterScreen's putaway step makes) rather than a dedicated transfer
 /// endpoint — the backend already logs a 'relocate' history entry instead of
 /// 'putaway' whenever the box's status is already 'warehouse'.
@@ -67,6 +67,10 @@ class _TransferScreenState extends State<TransferScreen> {
   Map<String, String>? _bulkDest;
 
   AppController get _c => context.read<AppController>();
+
+  String get _scanPrompt => widget.putaway
+      ? 'ยิงบาร์โค้ดกล่องที่จะจัดเก็บ'
+      : 'ยิงบาร์โค้ดกล่องที่จะย้าย';
 
   String get _doneTitle =>
       widget.putaway ? 'จัดเก็บเข้าชั้นแล้ว' : 'ย้ายตำแหน่งแล้ว';
@@ -168,12 +172,7 @@ class _TransferScreenState extends State<TransferScreen> {
     });
     try {
       final d = _dest!;
-      await c.api.putawayBox(b.tag,
-          wh: c.wh,
-          zone: d['zone'] ?? '',
-          rack: d['rack'] ?? '',
-          shelf: d['shelf'] ?? '',
-          slot: d['slot'] ?? '');
+      await c.putawayBox(b.tag, d);
       if (!mounted) return;
       c.toastMsg(_doneTitle, b.tag, ResultKind.ok);
       await c.refresh();
@@ -201,14 +200,7 @@ class _TransferScreenState extends State<TransferScreen> {
     final failed = <String>[];
     for (final tag in tags) {
       try {
-        await c.api.putawayBox(
-          tag,
-          wh: c.wh,
-          zone: _bulkDest!['zone'] ?? '',
-          rack: _bulkDest!['rack'] ?? '',
-          shelf: _bulkDest!['shelf'] ?? '',
-          slot: _bulkDest!['slot'] ?? '',
-        );
+        await c.putawayBox(tag, _bulkDest!);
         if (mounted) setState(() => _bulkDone++);
       } catch (_) {
         failed.add(tag);
@@ -254,7 +246,7 @@ class _TransferScreenState extends State<TransferScreen> {
               ? '${loc.t('รอจัดเก็บ')} ${_candidates(c).length} ${loc.t('กล่อง')}'
               : loc.t(isRfid
                   ? 'เหนี่ยวไกเพื่อกวาดหลายกล่องพร้อมกัน'
-                  : 'ยิงบาร์โค้ดกล่องที่จะย้าย')),
+                  : _scanPrompt)),
         ),
         body: Column(
           children: [
@@ -423,10 +415,11 @@ class _TransferScreenState extends State<TransferScreen> {
       ),
       child: Row(
         children: [
-          Icon(Icons.sync_alt, color: C.muted),
+          Icon(widget.putaway ? Icons.move_to_inbox : Icons.sync_alt,
+              color: C.muted),
           const SizedBox(width: 11),
           Expanded(
-            child: Text(loc.t('ยิงบาร์โค้ดกล่องที่จะย้าย'),
+            child: Text(loc.t(_scanPrompt),
                 style: TextStyle(
                     fontSize: 14, color: C.muted, fontWeight: FontWeight.w600)),
           ),
@@ -558,7 +551,9 @@ class _TransferScreenState extends State<TransferScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Text(
-              loc.t('ยังไม่พบกล่อง — เหนี่ยวไกกวาดเหนือกองกล่องที่จะย้าย'),
+              loc.t(widget.putaway
+                  ? 'ยังไม่พบกล่อง — เหนี่ยวไกกวาดเหนือกองกล่องที่จะจัดเก็บ'
+                  : 'ยังไม่พบกล่อง — เหนี่ยวไกกวาดเหนือกองกล่องที่จะย้าย'),
               style: TextStyle(fontSize: 12.5, color: C.faint)),
         )
       else ...[

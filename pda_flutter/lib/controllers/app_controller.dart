@@ -274,6 +274,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Puts one box on a shelf in this warehouse, under the signed-in
+  /// operator's name. Every screen that shelves a box goes through here.
+  Future<void> putawayBox(String tag, Map<String, String> location) =>
+      api.putawayBox(tag,
+          wh: wh,
+          zone: location['zone'] ?? '',
+          rack: location['rack'] ?? '',
+          shelf: location['shelf'] ?? '',
+          slot: location['slot'] ?? '',
+          employeeId: emp?.id,
+          recorder: emp?.name);
+
   /// Writes the shelf onto every box in the task — the point at which the
   /// system is finally allowed to believe these boxes are on that shelf,
   /// because the operator has just scanned the shelf's own barcode while
@@ -286,12 +298,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final failed = <String>[];
     for (final tag in task.tags) {
       try {
-        await api.putawayBox(tag,
-            wh: wh,
-            zone: location['zone'] ?? '',
-            rack: location['rack'] ?? '',
-            shelf: location['shelf'] ?? '',
-            slot: location['slot'] ?? '');
+        await putawayBox(tag, location);
       } catch (_) {
         failed.add(tag);
       }

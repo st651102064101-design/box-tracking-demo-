@@ -152,8 +152,12 @@ class FakeApi extends ApiClient {
     String rack = '',
     String shelf = '',
     String slot = '',
+    String? employeeId,
+    String? recorder,
   }) async {
     putawayCalls.add({
+      'employeeId': employeeId,
+      'recorder': recorder,
       'tag': tag,
       'wh': wh,
       'zone': zone,
@@ -884,6 +888,9 @@ void main() {
       expect(failed, isEmpty);
       expect(api.putawayCalls.map((p) => p['tag']), ['CRT-02', 'CRT-03']);
       expect(api.putawayCalls.first['zone'], 'A');
+      expect(api.putawayCalls.first['employeeId'], 'EMP-0001',
+          reason: 'history must name who shelved it, not the device account');
+      expect(api.putawayCalls.first['recorder'], c.emp!.name);
       expect(c.putawayTask, isNull, reason: 'the errand is done');
     });
 

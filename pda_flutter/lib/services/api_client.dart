@@ -383,6 +383,8 @@ class ApiClient {
     String rack = '',
     String shelf = '',
     String slot = '',
+    String? employeeId,
+    String? recorder,
   }) async {
     return await _send(() => http.post(_u('/api/boxes/$tag/putaway'),
         headers: _headers,
@@ -391,7 +393,9 @@ class ApiClient {
           'zone': zone,
           'rack': rack,
           'shelf': shelf,
-          'slot': slot
+          'slot': slot,
+          if (employeeId != null) 'employeeId': employeeId,
+          if (recorder != null) 'recorder': recorder,
         }))) as Map<String, dynamic>;
   }
 

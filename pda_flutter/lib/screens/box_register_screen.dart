@@ -260,14 +260,7 @@ class _BoxRegisterScreenState extends State<BoxRegisterScreen> {
       _error = null;
     });
     try {
-      await _c.api.putawayBox(
-        tag,
-        wh: _c.wh,
-        zone: dest['zone'] ?? '',
-        rack: dest['rack'] ?? '',
-        shelf: dest['shelf'] ?? '',
-        slot: dest['slot'] ?? '',
-      );
+      await _c.putawayBox(tag, dest);
       final count = _c.prefs.bumpRfidRegisteredToday(_today);
       setState(() => _step = _Step.success);
       _c.toastMsg(
