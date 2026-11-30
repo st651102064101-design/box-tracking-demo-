@@ -79,6 +79,35 @@ class RfidTagRead {
 /// On non-Android platforms (or when no reader is present) the methods degrade
 /// gracefully to no-ops so the rest of the app — manual entry + the simulator —
 /// keeps working for development.
+/// Outcome of one tag memory read or write.
+class TagAccessResult {
+  final bool ok;
+  final String? data;
+  final String? error;
+  final bool verified;
+  final String? readBack;
+  final int? ms;
+  const TagAccessResult(
+      {required this.ok,
+      this.data,
+      this.error,
+      this.verified = false,
+      this.readBack,
+      this.ms});
+
+  factory TagAccessResult.fromMap(Map<String, dynamic>? m) {
+    if (m == null) return const TagAccessResult(ok: false, error: 'ไม่มีคำตอบจากเครื่องอ่าน');
+    return TagAccessResult(
+      ok: m['ok'] == true,
+      data: m['data'] as String?,
+      error: m['error'] as String?,
+      verified: m['verified'] == true,
+      readBack: m['readBack'] as String?,
+      ms: (m['ms'] as num?)?.toInt(),
+    );
+  }
+}
+
 class RfidService {
   static const _method = MethodChannel('smarttrace/rfid');
   static const _events = EventChannel('smarttrace/rfid/events');
@@ -91,6 +120,45 @@ class RfidService {
     if (!supported || _disposed) return null;
     try { return await _method.invokeMethod<String>('readTid', {'epc': epc}); }
     catch (_) { return null; }
+  }
+
+  /// Reads [count] words (0 = whole bank) from [bank] of the tag [epc].
+  /// Never throws: a failed read comes back with [TagAccessResult.error].
+  Future<TagAccessResult> readBank(String epc, String bank,
+      {int offset = 0, int count = 0, String password = '00000000'}) async {
+    if (!supported || _disposed) {
+      return const TagAccessResult(ok: false, error: 'เครื่องนี้ไม่มีเครื่องอ่าน RFID');
+    }
+    try {
+      final m = await _method.invokeMapMethod<String, dynamic>('readBank', {
+        'epc': epc, 'bank': bank, 'offset': offset, 'count': count,
+        'password': password,
+      });
+      return TagAccessResult.fromMap(m);
+    } catch (e) {
+      return TagAccessResult(ok: false, error: '$e');
+    }
+  }
+
+  /// Writes whole-word HEX [data] at word [offset] of [bank], then reads it
+  /// back from [verifyEpc] (the tag's EPC after this write).
+  Future<TagAccessResult> writeBank(String epc, String bank,
+      {required int offset,
+      required String data,
+      String password = '00000000',
+      String? verifyEpc}) async {
+    if (!supported || _disposed) {
+      return const TagAccessResult(ok: false, error: 'เครื่องนี้ไม่มีเครื่องอ่าน RFID');
+    }
+    try {
+      final m = await _method.invokeMapMethod<String, dynamic>('writeBank', {
+        'epc': epc, 'bank': bank, 'offset': offset, 'data': data,
+        'password': password, 'verifyEpc': verifyEpc ?? epc,
+      });
+      return TagAccessResult.fromMap(m);
+    } catch (e) {
+      return TagAccessResult(ok: false, error: '$e');
+    }
   }
 
   Future<void> setLocateTarget(String? epc) async {

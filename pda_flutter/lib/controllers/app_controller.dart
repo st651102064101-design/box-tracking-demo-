@@ -35,6 +35,7 @@ enum Screen {
   moreHub,
   holdRelease,
   locationInquiry,
+  tagReadWrite,
 }
 
 /// Which physical input a trigger pull means right now on screens that
@@ -1083,6 +1084,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     Screen.rfidLocate,
     Screen.rfidInput,
     Screen.boxRegister,
+    Screen.tagReadWrite,
   };
 
   void go(Screen s) {
@@ -1090,7 +1092,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (!hasIntegratedRfid &&
         (s == Screen.rfidLocate ||
             s == Screen.rfidInput ||
-            s == Screen.boxRegister)) {
+            s == Screen.boxRegister ||
+            s == Screen.tagReadWrite)) {
       return;
     }
     screen = s;
@@ -1120,6 +1123,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         return scanInputMode;
       case Screen.rfidInput:
       case Screen.settings:
+      case Screen.tagReadWrite:
         return hasIntegratedRfid ? ScanInputMode.rfid : null;
       case Screen.rfidLocate:
         return rfidLocateSweepStep ? ScanInputMode.rfid : ScanInputMode.barcode;
@@ -1625,6 +1629,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// client-side: there's no cycle-count endpoint on the backend, so this
   /// works entirely off the already-cached box list (S.boxes), comparing
   /// "expected here" against what actually got scanned this session.
+  /// "อ่าน/เขียนแท็ก" — reads every memory bank of any tag in range and
+  /// writes EPC, User and the Reserved passwords (never TID). Integrated
+  /// RFID handhelds only (MC3390R).
+  void goTagReadWrite() {
+    if (!hasIntegratedRfid || receiveShipOnly) return;
+    screen = Screen.tagReadWrite;
+    _syncBarcodeScannerForScreen();
+    notifyListeners();
+    _connectReader();
+  }
+
   void goCycleCount() {
     screen = Screen.cycleCount;
     _syncBarcodeScannerForScreen();
@@ -2407,7 +2422,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       rfid.stopInventory();
       if (screen == Screen.rfidLocate ||
           screen == Screen.rfidInput ||
-          screen == Screen.boxRegister) {
+          screen == Screen.boxRegister ||
+          screen == Screen.tagReadWrite) {
         screen = emp != null ? Screen.home : Screen.login;
       }
       if (scanInputMode == ScanInputMode.rfid) {

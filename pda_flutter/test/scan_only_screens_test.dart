@@ -42,6 +42,9 @@ void main() {
             'and the scan step itself has had no field since ScanCapture',
     'lib/screens/hold_release_screen.dart':
         'the hold/damage reason — free-text notes, not an identifying code',
+    'lib/screens/tag_read_write_screen.dart':
+        'the data to write into a tag (EPC/User/password) — the tag itself '
+            'is picked by an RFID read, never by a typed code',
   };
 
   test('scan-only screens have no typable field at all', () {

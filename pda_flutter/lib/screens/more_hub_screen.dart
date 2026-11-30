@@ -28,6 +28,7 @@ class MoreHubScreen extends StatelessWidget {
     1: 'track',
     2: 'cycleCount',
     3: 'locate',
+    4: 'tagReadWrite',
   };
 
   KeyEventResult _onKey(AppController c, KeyEvent event) {
@@ -45,6 +46,9 @@ class MoreHubScreen extends StatelessWidget {
         break;
       case 'locate':
         if (c.hasIntegratedRfid) c.goLocate();
+        break;
+      case 'tagReadWrite':
+        if (c.hasIntegratedRfid) c.goTagReadWrite();
         break;
     }
     return KeyEventResult.handled;
@@ -126,6 +130,16 @@ class MoreHubScreen extends StatelessWidget {
                       title: loc.t('ค้นหา/เรดาร์'),
                       sub: 'Search / Radar',
                       onTap: c.goLocate,
+                    ),
+                    const SizedBox(height: 10),
+                    _tile(
+                      number: 4,
+                      icon: Icons.edit_note,
+                      color: C.menuBlue,
+                      bg: C.menuBlueBg,
+                      title: loc.t('อ่าน/เขียนแท็ก'),
+                      sub: 'Read / Write tag — EPC, User, รหัสผ่าน',
+                      onTap: c.goTagReadWrite,
                     ),
                   ],
                 ],

@@ -390,6 +390,45 @@ class RfidReaderController(private val context: Context) :
                     main.post { result.success(tid) }
                 }
             }
+            "readBank" -> {
+                val epc = call.argument<String>("epc") ?: ""
+                val bank = call.argument<String>("bank") ?: ""
+                val offset = call.argument<Int>("offset") ?: 0
+                val count = call.argument<Int>("count") ?: 0
+                val password = call.argument<String>("password") ?: "00000000"
+                exec.execute {
+                    val out: Map<String, Any?> = try {
+                        mapOf("ok" to true, "data" to readBank(epc, bank, offset, count, password))
+                    } catch (e: Exception) {
+                        mapOf("ok" to false, "error" to accessError(e))
+                    }
+                    main.post { result.success(out) }
+                }
+            }
+            "writeBank" -> {
+                val epc = call.argument<String>("epc") ?: ""
+                val bank = call.argument<String>("bank") ?: ""
+                val offset = call.argument<Int>("offset") ?: 0
+                val data = (call.argument<String>("data") ?: "").uppercase()
+                val password = call.argument<String>("password") ?: "00000000"
+                val verifyEpc = call.argument<String>("verifyEpc") ?: epc
+                exec.execute {
+                    val started = System.nanoTime()
+                    val out: Map<String, Any?> = try {
+                        writeBank(epc, bank, offset, data, password)
+                        val ms = (System.nanoTime() - started) / 1_000_000
+                        // A write is only reported done once the tag gives the
+                        // same words back; the filter is the EPC after the write.
+                        val back = try {
+                            readBank(verifyEpc, bank, offset, data.length / 4, password)
+                        } catch (e: Exception) { null }
+                        mapOf("ok" to true, "verified" to (back == data), "readBack" to back, "ms" to ms)
+                    } catch (e: Exception) {
+                        mapOf("ok" to false, "error" to accessError(e))
+                    }
+                    main.post { result.success(out) }
+                }
+            }
             "setLocateTarget" -> {
                 val target = call.argument<String>("epc")?.takeIf { it.isNotBlank() }
                 exec.execute {
@@ -1283,6 +1322,116 @@ class RfidReaderController(private val context: Context) :
         } finally {
             inventoryRunning = false
             locating = false
+        }
+    }
+
+    // ---- Tag memory read/write (read/write tag screen) ----
+
+    private fun bankOf(name: String): MEMORY_BANK = when (name) {
+        "EPC" -> MEMORY_BANK.MEMORY_BANK_EPC
+        "TID" -> MEMORY_BANK.MEMORY_BANK_TID
+        "USER" -> MEMORY_BANK.MEMORY_BANK_USER
+        "RESERVED" -> MEMORY_BANK.MEMORY_BANK_RESERVED
+        else -> throw IllegalArgumentException("ไม่รู้จัก memory bank $name")
+    }
+
+    /** Memory access only on an idle, connected reader and a well-formed EPC. */
+    private fun idleReaderFor(epc: String): RFIDReader {
+        val rd = reader
+        if (rd == null || !rd.isConnected) throw IllegalStateException("ยังไม่ได้เชื่อมต่อเครื่องอ่าน RFID")
+        if (inventoryRunning) throw IllegalStateException("ปล่อยไกก่อน แล้วค่อยอ่าน/เขียนแท็ก")
+        if (epc.length % 4 != 0 || !epc.matches(Regex("[0-9a-fA-F]{4,124}"))) {
+            throw IllegalArgumentException("EPC ของแท็กไม่ถูกต้อง")
+        }
+        return rd
+    }
+
+    private fun stopAccessQuietly(rd: RFIDReader) {
+        try { rd.Actions.TagAccess.stopAccess() } catch (_: Exception) {}
+    }
+
+    private fun accessPassword(hex: String): Long {
+        if (!hex.matches(Regex("[0-9a-fA-F]{8}"))) throw IllegalArgumentException("Access password ต้องเป็น HEX 8 ตัว")
+        return hex.toLong(16)
+    }
+
+    /** Full reader text for one access error; never empty. */
+    private fun explainAccess(e: Exception): String = when (e) {
+        is InvalidUsageException -> "SDK: ${e.info} · ${e.vendorMessage}"
+        is OperationFailureException ->
+            "${e.results}" + (e.vendorMessage?.let { " · $it" } ?: "")
+        else -> e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+    }
+
+    private fun accessError(e: Exception): String {
+        val text = explainAccess(e)
+        val low = text.lowercase()
+        return when {
+            low.contains("password") -> "รหัสผ่านแท็กไม่ถูกต้อง หรือแท็กถูกล็อก ($text)"
+            low.contains("no_response") -> "แท็กไม่ตอบ — ถือเครื่องให้ใกล้แท็กแล้วลองใหม่ ($text)"
+            low.contains("no tag") || low.contains("no_tag") || low.contains("not found") ||
+                low.contains("timeout") || low.contains("read_failed") ->
+                "ไม่พบแท็ก — ถือเครื่องให้ใกล้แท็กแล้วลองใหม่ ($text)"
+            low.contains("insufficient") || low.contains("power") -> "สัญญาณไม่พอสำหรับเขียน — เอาเครื่องเข้าใกล้แท็กอีก ($text)"
+            low.contains("overrun") -> "ช่วงหน่วยความจำเกินขนาดของแท็ก ($text)"
+            low.contains("lock") -> "แท็กถูกล็อก เขียนส่วนนี้ไม่ได้ ($text)"
+            else -> text
+        }
+    }
+
+    /** [count] 0 reads the whole bank. Returns upper-case HEX. */
+    private fun readBank(epc: String, bank: String, offset: Int, count: Int, password: String): String {
+        val rd = idleReaderFor(epc)
+        val params = TagAccess().ReadAccessParams()
+        params.setMemoryBank(bankOf(bank))
+        params.setOffset(offset)
+        params.setCount(count)
+        params.setAccessPassword(accessPassword(password))
+        rd.Config.setAccessOperationWaitTimeout(1000)
+        stopAccessQuietly(rd)
+        try {
+            val tag = rd.Actions.TagAccess.readWait(epc, params, null, true)
+                ?: throw IllegalStateException("no tag")
+            val status = tag.opStatus
+            if (status != null && status != ACCESS_OPERATION_STATUS.ACCESS_SUCCESS) {
+                throw IllegalStateException(status.toString())
+            }
+            return (tag.memoryBankData ?: "").uppercase()
+        } finally {
+            // The SDK keeps the access operation open after readWait.
+            stopAccessQuietly(rd)
+        }
+    }
+
+    /** Writes whole words. TID is the chip's unique serial and is refused. */
+    private fun writeBank(epc: String, bank: String, offset: Int, data: String, password: String) {
+        if (bank == "TID") throw IllegalArgumentException("TID เป็นรหัสเฉพาะของชิป เขียนไม่ได้")
+        if (bank != "EPC" && bank != "USER" && bank != "RESERVED") throw IllegalArgumentException("ไม่รู้จัก memory bank $bank")
+        if (data.isEmpty() || data.length % 4 != 0 || !data.matches(Regex("[0-9A-F]+"))) {
+            throw IllegalArgumentException("ข้อมูลต้องเป็น HEX ครบเป็นเวิร์ด (ทีละ 4 ตัว)")
+        }
+        // Word 0 of EPC memory is the CRC the tag computes itself.
+        if (bank == "EPC" && offset < 1) throw IllegalArgumentException("CRC ของ EPC เขียนไม่ได้")
+        if (bank == "RESERVED" && offset + data.length / 4 > 4) throw IllegalArgumentException("Reserved มีแค่ 4 เวิร์ด")
+        val rd = idleReaderFor(epc)
+        val params = TagAccess().WriteAccessParams()
+        params.setMemoryBank(bankOf(bank))
+        params.setOffset(offset)
+        params.setWriteData(data)
+        params.setWriteDataLength(data.length / 4) // SDK lengths are 16-bit words.
+        params.setWriteRetries(1) // total attempts; an uncertain write is never repeated silently.
+        params.setAccessPassword(accessPassword(password))
+        rd.Config.setAccessOperationWaitTimeout(1500)
+        stopAccessQuietly(rd)
+        try {
+            val written = TagData()
+            rd.Actions.TagAccess.writeWait(epc, params, null, written, true, false)
+            val status = written.opStatus
+            if (status != null && status != ACCESS_OPERATION_STATUS.ACCESS_SUCCESS) {
+                throw IllegalStateException(status.toString())
+            }
+        } finally {
+            stopAccessQuietly(rd)
         }
     }
 
