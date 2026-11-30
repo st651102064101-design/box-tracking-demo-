@@ -23,7 +23,13 @@ describe('shelf barcode labels', () => {
 
   it('is wired to the rack button and to each table row', () => {
     expect(page).toContain('/loc-labels.js');
-    expect(page).toMatch(/if \(locs\.length\) printLocationLabels\(/);
+    expect(page).toContain("printLocRack(pr.getAttribute('data-hier-print-wh')");
     expect(page).toContain('data-loc-print=');
+  });
+
+  it('can be viewed and printed from the rack map and the 3D view too', () => {
+    expect(page).toContain('class="locmap-edit locmap-print"');
+    expect(page).toMatch(/locBarcodeHtml\(code\)\+'<\/div>'/);
+    expect(page).toContain('function(code){openLocLabelModal(code);}');
   });
 });
