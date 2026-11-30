@@ -495,6 +495,15 @@ class RfidService {
   /// Fixed/unconfigurable — kind: 'ok' is legacy and no longer called from
   /// this app (see [playSound] for the user-configurable replacement); kind:
   /// 'error' is still exactly what it always was.
+  /// One very short tick for a batch of reads; the native side rate-limits
+  /// it, so call it for every batch.
+  Future<void> tick() async {
+    if (!supported || _disposed) return;
+    try {
+      await _method.invokeMethod('tick');
+    } catch (_) {}
+  }
+
   Future<void> playTone(String kind) async {
     if (!supported) return;
     try {

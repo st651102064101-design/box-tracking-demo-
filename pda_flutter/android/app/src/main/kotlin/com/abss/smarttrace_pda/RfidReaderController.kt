@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import com.zebra.rfid.api3.*
 import io.flutter.plugin.common.EventChannel
@@ -89,6 +90,29 @@ class RfidReaderController(private val context: Context) :
                 Log.w(TAG, "beep failed", e)
             } finally {
                 beepInFlight = false
+            }
+        }
+    }
+
+    // ── Live read tick ──────────────────────────────────────────────────
+    // A 20 ms system tone on its own thread, restarted while reads keep
+    // arriving, so the rattle follows the reader. Never queued: a call that
+    // lands too soon is dropped, and silence follows the last read at once.
+    private val tickExec = Executors.newSingleThreadExecutor()
+    private val tickPending = AtomicBoolean(false)
+    @Volatile private var lastTickMs = 0L
+
+    private fun tick() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastTickMs < TICK_GAP_MS || !tickPending.compareAndSet(false, true)) return
+        lastTickMs = now
+        tickExec.execute {
+            try {
+                toneGen.startTone(ToneGenerator.TONE_PROP_BEEP, 20)
+            } catch (e: Exception) {
+                Log.w(TAG, "tick failed", e)
+            } finally {
+                tickPending.set(false)
             }
         }
     }
@@ -280,6 +304,8 @@ class RfidReaderController(private val context: Context) :
      *  equivalent — Dart already knows which channel a detection came from
      *  and calls [playSoundId] directly with the right id. */
     @Volatile private var rfidSoundId = "html_tick"
+
+    private val TICK_GAP_MS = 45L
 
     private val exec = Executors.newSingleThreadExecutor()
     private val connectInFlight = AtomicBoolean(false)
@@ -474,6 +500,7 @@ class RfidReaderController(private val context: Context) :
             "setPower" -> { setPower(call.argument<Int>("percent") ?: 100); result.success(true) }
             "setPowerIndex" -> { setPowerIndex(call.argument<Int>("index") ?: maxPower); result.success(true) }
             "setAutoBeep" -> { autoBeepEnabled = call.argument<Boolean>("enabled") ?: true; result.success(true) }
+            "tick" -> { tick(); result.success(true) }
             "playTone" -> { playTone(call.argument<String>("kind") ?: "ok"); result.success(true) }
             "setRfidSoundId" -> { rfidSoundId = call.argument<String>("soundId") ?: rfidSoundId; result.success(true) }
             "playSound" -> { playSoundId(call.argument<String>("soundId") ?: "none"); result.success(true) }

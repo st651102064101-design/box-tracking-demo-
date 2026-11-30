@@ -2550,10 +2550,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (!hasIntegratedRfid || _effectiveInputMode != ScanInputMode.rfid) return;
     final minRssi = prefs.rfidMinRssi;
     final delivered = <String>{};
+    var ticked = false;
     for (final r in batch) {
       if (minRssi != null && r.rssi != null && r.rssi! < minRssi) continue;
       final tag = registeredBoxForRfidRead(r);
       if (tag != null) {
+        // Rattle with the reader while it keeps hitting boxes, repeats
+        // included; the locate and read/write screens sound their own way.
+        if (!ticked &&
+            screen != Screen.rfidLocate &&
+            screen != Screen.tagReadWrite &&
+            !(screen == Screen.scan && putawayTask != null) &&
+            prefs.rfidSoundId != 'none') {
+          ticked = true;
+          rfid.tick();
+        }
         if (screen == Screen.scan && putawayTask == null)
           radarTelemetry.observe(tag, r);
         if (delivered.add(tag) &&

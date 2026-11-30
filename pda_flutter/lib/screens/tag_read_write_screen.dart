@@ -104,7 +104,7 @@ class _TagReadWriteScreenState extends State<TagReadWriteScreen> {
 
   void _onBatch(List<RfidTagRead> batch) {
     if (!mounted || _selected != null) return;
-    var added = false;
+    _c.rfid.tick();
     setState(() {
       for (final r in batch) {
         final epc = r.epc.toUpperCase();
@@ -112,14 +112,12 @@ class _TagReadWriteScreenState extends State<TagReadWriteScreen> {
         final t = _seen[epc];
         if (t == null) {
           _seen[epc] = _SeenTag(epc, r.rssi);
-          added = true;
         } else {
           t.count++;
           if (r.rssi != null) t.rssi = r.rssi;
         }
       }
     });
-    if (added) _c.rfid.playTone('ok');
   }
 
   /// On-screen alternative to the trigger: one short sweep.
