@@ -1128,8 +1128,8 @@ class RfidReaderController(private val context: Context) :
             // costs a few collisions before Q climbs to fit it. Starting
             // high, as before, taxed every single read for a case that
             // almost never happens.
-            // MC3390R was measured fastest at 32 with RF mode 21.
-            s.setTagPopulation((if (Build.MODEL.uppercase().startsWith("MC33")) 32 else 16).toShort())
+            // MC3390R measured best at 64 with RF mode 23.
+            s.setTagPopulation((if (Build.MODEL.uppercase().startsWith("MC33")) 64 else 16).toShort())
             rd.Config.Antennas.setSingulationControl(1, s)
 
             rd.Actions.PreFilters.deleteAll()
@@ -1176,8 +1176,9 @@ class RfidReaderController(private val context: Context) :
     private fun fastestRfModeIndex(rd: RFIDReader): Int {
         try {
             val modes = rd.ReaderCapabilities.RFModes
-            // The highest bit rate is not the highest read rate on the
-            // MC3390R: mode 21 measured about 3x the reads/sec of mode 1.
+            // The highest bit rate is not the best on the MC3390R. Benchmarked
+            // with ~17 tags in range (4 s per mode): mode 23 ~295 reads/s and
+            // 16 tags, mode 21 ~230 and 17, mode 1 ~590 but only 3 tags.
             if (Build.MODEL.uppercase().startsWith("MC33") && hasRfMode(rd, MC33_FAST_MODE)) {
                 Log.i(TAG, "rf mode: picked measured MC33 index=$MC33_FAST_MODE")
                 return MC33_FAST_MODE
@@ -1225,7 +1226,7 @@ class RfidReaderController(private val context: Context) :
         return false
     }
 
-    private val MC33_FAST_MODE = 21
+    private val MC33_FAST_MODE = 23
 
     private var radarProfile = false
     private fun sensitiveRfModeIndex(rd: RFIDReader): Int {
