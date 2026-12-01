@@ -26,6 +26,8 @@ void main() {
   /// merely un-checked so that removing one is a deliberate edit to this list
   /// and not an oversight.
   const keepsAField = {
+    'lib/screens/receive_screen.dart':
+        'the supplier name — free text; box codes come only from scans',
     'lib/screens/track_screen.dart':
         'search — the box is not in hand, that is why you are looking it up',
     'lib/screens/transfer_screen.dart':

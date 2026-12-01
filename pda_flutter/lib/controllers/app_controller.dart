@@ -37,6 +37,7 @@ enum Screen {
   locationInquiry,
   tagReadWrite,
   putaway,
+  receive,
 }
 
 /// Which physical input a trigger pull means right now on screens that
@@ -1138,6 +1139,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       case Screen.putaway:
         return shelfStep ? ScanInputMode.barcode : scanInputMode;
       case Screen.cycleCount:
+      case Screen.receive:
         return scanInputMode;
       case Screen.rfidInput:
       case Screen.settings:
@@ -1646,6 +1648,42 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// "จัดเก็บเข้าชั้น" — TransferScreen limited to boxes that were received but
   /// are not on a shelf yet.
   void goPutaway() => _goShelve(Screen.putaway);
+
+  // ═══════════════════════ receive (new goods) ═════════════════════════════
+  /// Codes waiting to be received, in scan order.
+  final List<String> receiveCodes = [];
+
+  void goReceive() {
+    if (!canScan) return;
+    screen = Screen.receive;
+    receiveCodes.clear();
+    _syncBarcodeScannerForScreen();
+    notifyListeners();
+    if (hasIntegratedRfid) _connectReader();
+  }
+
+  /// A scanned barcode or read tag. A box already on file keeps its own tag;
+  /// anything else is a new barcode, upper-cased the way registration stores it.
+  void addReceiveCode(String raw) {
+    final known = resolveTag(raw);
+    final code = S?.box(known) != null
+        ? known
+        : (epcToAscii(raw) ?? raw).trim().toUpperCase();
+    if (code.isEmpty || receiveCodes.contains(code)) return;
+    receiveCodes.add(code);
+    rfid.playSound(prefs.rfidSoundId);
+    notifyListeners();
+  }
+
+  void removeReceiveCode(String code) {
+    receiveCodes.remove(code);
+    notifyListeners();
+  }
+
+  void clearReceiveCodes() {
+    receiveCodes.clear();
+    notifyListeners();
+  }
 
   /// Putaway / move, after an RFID sweep: the boxes are chosen and the trigger
   /// now has to read the shelf barcode, without dropping what was found.
@@ -2671,6 +2709,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           transferRfidHits.add(t);
           rfid.playSound(prefs.rfidSoundId);
           notifyListeners();
+        }
+        break;
+      case Screen.receive:
+        // A numeric EPC names no box, so only text or already-bound tags count.
+        if (epcToAscii(epc) != null || S?.box(resolveTag(epc)) != null) {
+          addReceiveCode(epc);
         }
         break;
       case Screen.cycleCount:

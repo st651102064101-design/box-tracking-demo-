@@ -264,6 +264,32 @@ class ApiClient {
           if (conditions != null && conditions.isNotEmpty)
             'conditions': conditions,
           if (location != null) 'location': location,
+          // The handheld's Gate In is Return only; new goods use gateReceive.
+          'kind': 'return',
+        }))) as Map<String, dynamic>;
+  }
+
+  /// POST /api/gate/receive — new goods. Unknown barcodes are registered as
+  /// [boxType] and taken in, awaiting putaway.
+  Future<Map<String, dynamic>> gateReceive({
+    required List<String> tags,
+    required int gate,
+    String? boxType,
+    String? supplier,
+    String? employeeId,
+    String? recorder,
+  }) async {
+    return await _send(() => http.post(_u('/api/gate/receive'),
+        headers: _headers,
+        body: jsonEncode({
+          'tags': tags,
+          'gate': gate,
+          'platform': 'pda',
+          if (boxType != null) 'boxType': boxType,
+          if (supplier != null && supplier.isNotEmpty) 'supplier': supplier,
+          if (employeeId != null && employeeId.isNotEmpty)
+            'employeeId': employeeId,
+          if (recorder != null) 'recorder': recorder,
         }))) as Map<String, dynamic>;
   }
 

@@ -1,0 +1,231 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../controllers/app_controller.dart';
+import '../services/api_client.dart';
+import '../services/i18n.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/scan_capture.dart';
+import '../widgets/scan_prompt_card.dart';
+
+/// "รับเข้า" — new goods only. Barcodes the system has never seen are
+/// registered as the chosen box type and taken in at the same time; they land
+/// in the warehouse waiting for putaway. A box coming back from a customer
+/// belongs to "รับคืน" and the server refuses it here.
+class ReceiveScreen extends StatefulWidget {
+  const ReceiveScreen({super.key});
+  @override
+  State<ReceiveScreen> createState() => _ReceiveScreenState();
+}
+
+class _ReceiveScreenState extends State<ReceiveScreen> {
+  late final AppController _c = context.read<AppController>();
+  final _supplier = TextEditingController();
+  final _supplierFocus = FocusNode();
+  String? _type;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // The scan capture takes focus back whenever it is lost; park it while
+    // the supplier name is being typed.
+    _supplierFocus.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _supplier.dispose();
+    _supplierFocus.dispose();
+    _c.rfid.stopInventory();
+    super.dispose();
+  }
+
+  List<MapEntry<String, String>> _types(AppController c) =>
+      (c.S?.boxtypes.keys ?? const <String>[])
+          .map((id) => MapEntry(id, c.S!.typeName(id)))
+          .toList()
+        ..sort((a, b) => a.key.compareTo(b.key));
+
+  Future<void> _submit() async {
+    final c = _c;
+    final tags = List<String>.from(c.receiveCodes);
+    if (tags.isEmpty || _saving) return;
+    final types = _types(c);
+    final type = _type ?? (types.length == 1 ? types.single.key : null);
+    if (type == null && tags.any((t) => c.S?.box(t) == null)) {
+      setState(() => _error = 'เลือกประเภทกล่องก่อน');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final r = await c.api.gateReceive(
+        tags: tags,
+        gate: int.tryParse(c.gate) ?? 0,
+        boxType: type,
+        supplier: _supplier.text.trim(),
+        employeeId: c.emp?.id,
+        recorder: c.emp?.name,
+      );
+      final rejected = (r['rejected'] as List?)?.join(', ') ?? '';
+      c.toastMsg(
+          'รับเข้าแล้ว',
+          '${r['count']} กล่อง · รอจัดเก็บ'
+              '${rejected.isEmpty ? '' : ' · ไม่รับ: $rejected'}',
+          rejected.isEmpty ? ResultKind.ok : ResultKind.warn);
+      c.clearReceiveCodes();
+      unawaited(c.refresh());
+    } catch (e) {
+      if (mounted) {
+        setState(
+            () => _error = e is ApiException ? e.message : c.errorMessage(e));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.watch<AppController>();
+    final loc = context.watch<LocaleController>();
+    final bottom = MediaQuery.of(context).padding.bottom;
+    final isRfid = c.scanInputMode == ScanInputMode.rfid;
+    final codes = c.receiveCodes;
+    final types = _types(c);
+    final chosen = _type ?? (types.length == 1 ? types.single.key : null);
+
+    return ScanCapture(
+      enabled: !isRfid && !_supplierFocus.hasFocus && !_saving,
+      onScan: c.addReceiveCode,
+      child: AutoHideHeader(
+        header: StickyHeader(
+          onBack: c.backToHome,
+          title: Text(loc.t('รับเข้า')),
+          subtitle: Text(loc.t('ของใหม่เข้าคลัง')),
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(16, 15, 16, bottom + 20),
+                children: [
+                  if (c.hasIntegratedRfid) ...[
+                    ScanModeToggle(onChanged: (_) {}),
+                    const SizedBox(height: 12),
+                  ],
+                  Caption(loc.t('ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)')),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final t in types)
+                        ChoiceChip(
+                          label: Text(t.value),
+                          selected: chosen == t.key,
+                          onSelected: (_) => setState(() {
+                            _type = t.key;
+                            _error = null;
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _supplier,
+                    focusNode: _supplierFocus,
+                    onTapOutside: (_) => _supplierFocus.unfocus(),
+                    decoration: pdaInput(loc.t('ซัพพลายเออร์ (ถ้ามี)'),
+                        radius: 14),
+                  ),
+                  const SizedBox(height: 14),
+                  ScanPromptCard(
+                    icon: isRfid ? Icons.wifi_tethering : Icons.qr_code_2,
+                    title: loc.t(isRfid
+                        ? 'เหนี่ยวไกเพื่ออ่านแท็ก RFID'
+                        : 'กดปุ่ม SCANNER ที่เครื่อง'),
+                    subtitle: loc.t('ยิงกล่องที่รับเข้าทีละใบ'),
+                    busy: _saving,
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 10),
+                    Text(_error!,
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: C.red,
+                            fontWeight: FontWeight.w700)),
+                  ],
+                  const SizedBox(height: 12),
+                  for (final code in codes.reversed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Panel(
+                        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                        radius: 14,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(code,
+                                      style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          fontFamily: 'monospace')),
+                                  Text(
+                                      loc.t(c.S?.box(code) == null
+                                          ? 'กล่องใหม่ · จะลงทะเบียนให้'
+                                          : 'มีในระบบแล้ว'),
+                                      style: TextStyle(
+                                          fontSize: 12, color: C.muted)),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: Icon(Icons.close, color: C.faint),
+                              onPressed: () => c.removeReceiveCode(code),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (codes.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, bottom + 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _saving ? null : _submit,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: C.ink,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: Text(_saving
+                        ? loc.t('กำลังบันทึก…')
+                        : '${loc.t('ยืนยันรับเข้า')} (${codes.length})'),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

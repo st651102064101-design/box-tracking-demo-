@@ -65,12 +65,13 @@ void main() {
     c.dispose();
   });
 
-  testWidgets('home offers only the two jobs', (tester) async {
+  testWidgets('home offers only receive, return and ship', (tester) async {
     final c = await _controller();
     c.setReceiveShipOnly(true);
     await _show(tester, c, const HomeScreen());
 
     expect(find.text('รับเข้า'), findsOneWidget);
+    expect(find.text('รับคืน'), findsOneWidget);
     expect(find.text('จ่ายออก'), findsOneWidget);
     expect(find.text('เมนูอื่นๆ'), findsNothing);
     expect(find.text('ในคลัง'), findsNothing);

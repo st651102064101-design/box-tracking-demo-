@@ -12,7 +12,7 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   /// Physical number-key shortcuts for the MC3390R's side keypad, matching
-  /// the [1]-[3] badges each _MenuTile shows — "press 1, land on Gate Out"
+  /// the [1]-[4] badges each _MenuTile shows — "press 1, land on Gate Out"
   /// without touching the screen at all, for an operator whose hands are
   /// already full of a box. Both the top-row digit and the numeric-keypad
   /// variant are handled since which one a given handheld's keymap actually
@@ -29,7 +29,8 @@ class HomeScreen extends StatelessWidget {
   static const _keyActions = <int, String>{
     1: 'out',
     2: 'in',
-    3: 'moreHub',
+    3: 'receive',
+    4: 'moreHub',
   };
 
   KeyEventResult _onKey(AppController c, KeyEvent event) {
@@ -45,6 +46,9 @@ class HomeScreen extends StatelessWidget {
       case 'in':
         if (c.canScan && c.currentGateType != 'out') c.goScanIn();
         break;
+      case 'receive':
+        if (c.canScan && c.currentGateType != 'out') c.goReceive();
+        break;
       case 'moreHub':
         c.goMoreHub();
         break;
@@ -56,11 +60,13 @@ class HomeScreen extends StatelessWidget {
     LogicalKeyboardKey.digit1: 1,
     LogicalKeyboardKey.digit2: 2,
     LogicalKeyboardKey.digit3: 3,
+    LogicalKeyboardKey.digit4: 4,
   };
   static final _numpad = {
     LogicalKeyboardKey.numpad1: 1,
     LogicalKeyboardKey.numpad2: 2,
     LogicalKeyboardKey.numpad3: 3,
+    LogicalKeyboardKey.numpad4: 4,
   };
 
   static int? _digitFor(LogicalKeyboardKey key) => _topRow[key] ?? _numpad[key];
@@ -256,8 +262,16 @@ List<Widget> _receiveShipBody(AppController c, LocaleController loc) {
       _Note(loc.t('บัญชีนี้เป็นสิทธิ์ผู้ชม — บันทึกเข้า/ออกไม่ได้')),
     if (c.canScan && c.currentGateType != 'out') ...[
       _BigJob(
-        icon: Icons.south_rounded,
+        icon: Icons.move_to_inbox,
         title: loc.t('รับเข้า'),
+        color: C.menuOrange,
+        bg: C.menuOrangeBg,
+        onTap: c.goReceive,
+      ),
+      const SizedBox(height: 14),
+      _BigJob(
+        icon: Icons.south_rounded,
+        title: loc.t('รับคืน'),
         color: C.menuGreen,
         bg: C.menuGreenBg,
         onTap: c.goScanIn,
@@ -302,7 +316,7 @@ class _BigJob extends StatelessWidget {
         borderRadius: BorderRadius.circular(26),
         onTap: onTap,
         child: Container(
-          height: 170,
+          height: 140,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(26),
             border: Border.all(color: color, width: 2),
@@ -406,9 +420,19 @@ List<Widget> _confirmedBody(BuildContext context, AppController c) {
         onTap: c.goScanIn,
       ),
       const SizedBox(height: 10),
+      _MenuTile(
+        number: 3,
+        icon: Icons.move_to_inbox,
+        color: C.menuOrange,
+        bg: C.menuOrangeBg,
+        title: loc.t('รับเข้า'),
+        sub: 'Receive',
+        onTap: c.goReceive,
+      ),
+      const SizedBox(height: 10),
     ],
     _MenuTile(
-      number: 3,
+      number: 4,
       icon: Icons.apps_outlined,
       color: C.red,
       bg: C.redBg,
