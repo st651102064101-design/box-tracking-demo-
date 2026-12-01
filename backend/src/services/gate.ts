@@ -556,6 +556,8 @@ async function receiveIn(db: DB, input: GateInInput) {
 
 export interface GateReceiveInput {
   tags: string[];
+  /** Unbound RFID tags: bound to a new (or still pending) box. */
+  items?: { epc: string; code?: string }[];
   gate: number;
   boxType?: string;
   supplier?: string;
@@ -618,6 +620,49 @@ async function receiveNew(db: DB, input: GateReceiveInput) {
     else if (!NEW_TAG.test(tag) || (!decoded && RAW_EPC.test(tag)) || shelfCodes.has(key)) rejected.push(code);
     else if (!fresh.has(key)) fresh.set(key, tag);
   }
+  /* Tags that name no box yet. Box key (upper-cased) -> EPC to bind. */
+  const bind = new Map<string, string>();
+  const items = Array.from(new Map((input.items ?? []).map((i) => [i.epc.toUpperCase(), i.code?.trim()])));
+  if (items.length) {
+    const taken = await resolveBoxesByCodes(db, items.map(([epc]) => epc));
+    for (const row of taken.resolved.values()) notNew.push(row.tag);
+  }
+  const claim = (key: string, epc: string) => {
+    if (bind.has(key)) throw httpError(409, `ชื่อ ${key} ถูกใช้กับแท็กมากกว่าหนึ่งใบ`, 'duplicate_name');
+    bind.set(key, epc);
+  };
+  for (const [epc, code] of items) {
+    if (!code) continue;
+    const key = code.toUpperCase();
+    const known = byUpper.get(key);
+    if (known) {
+      if (known.status !== 'pending') notNew.push(known.tag);
+      else {
+        pending.add(known.tag);
+        claim(key, epc);
+      }
+    } else if (!NEW_TAG.test(code) || shelfCodes.has(key)) rejected.push(code);
+    else {
+      fresh.set(key, code);
+      claim(key, epc);
+    }
+  }
+  /* Auto names continue the highest numbered box, in its own spelling. */
+  let prefix = 'box-';
+  let width = 3;
+  let last = 0;
+  for (const name of [...all.map((r) => r.tag), ...fresh.values()]) {
+    const m = /^(box-)(\d+)$/i.exec(name);
+    if (m && Number(m[2]) > last) [prefix, width, last] = [m[1], m[2].length, Number(m[2])];
+  }
+  for (const [epc, code] of items) {
+    if (code) continue;
+    let name = '';
+    do name = `${prefix}${String(++last).padStart(width, '0')}`;
+    while (byUpper.has(name.toUpperCase()) || fresh.has(name.toUpperCase()));
+    fresh.set(name.toUpperCase(), name);
+    claim(name.toUpperCase(), epc);
+  }
   if (notNew.length) {
     throw httpError(409, `รับเข้าไม่ได้: ${[...new Set(notNew)].join(', ')} ไม่ใช่ของใหม่ — ถ้าลูกค้าส่งคืนให้ใช้เมนูรับคืน`, 'not_new_box');
   }
@@ -660,13 +705,16 @@ async function receiveNew(db: DB, input: GateReceiveInput) {
         widthCm: geometry.widthCm, heightCm: geometry.heightCm,
         depthCm: geometry.depthCm, materialType: geometry.materialType,
       };
+      const rfidEpc = bind.get(tag.toUpperCase());
       await tx.insert(boxes).values({
+        ...(rfidEpc ? { rfidEpc } : {}),
         tag, type: type!.id, value: value == null ? null : String(value), status: 'warehouse', cycles: 0,
         labeled: true, slotId: null, ...size, location, history, lastSeenAt: now, updatedAt: now,
         data: {
           tag, type: type!.id, value, status: 'warehouse', cycles: 0, customer: '', do: '', po: '',
           outGate: null, outWh: '', outAt: null, dueAt: null, location, lastSeenAt: ts, labeled: true,
           slotId: null, ...size, history, ...(supplier ? { supplier } : {}),
+          ...(rfidEpc ? { rfidEpc } : {}),
         },
       });
       await log(tag, type!.id);
@@ -675,13 +723,15 @@ async function receiveNew(db: DB, input: GateReceiveInput) {
     for (const tag of pending) {
       const [row] = await tx.select().from(boxes).where(eq(boxes.tag, tag));
       const history = [...(Array.isArray(row.history) ? (row.history as unknown[]) : []), entry];
+      const rfidEpc = bind.get(tag.toUpperCase());
       const data = {
         ...(row.data as Record<string, unknown>),
         status: 'warehouse', labeled: true, location, lastSeenAt: ts, history,
         ...(supplier ? { supplier } : {}),
+        ...(rfidEpc ? { rfidEpc } : {}),
       };
       await tx.update(boxes)
-        .set({ status: 'warehouse', labeled: true, location, history, lastSeenAt: now, data, updatedAt: now })
+        .set({ status: 'warehouse', labeled: true, location, history, lastSeenAt: now, data, updatedAt: now, ...(rfidEpc ? { rfidEpc } : {}) })
         .where(eq(boxes.tag, tag));
       await log(tag, row.type);
     }
@@ -694,5 +744,8 @@ async function receiveNew(db: DB, input: GateReceiveInput) {
     });
   }
   await clearPending(db, gate, received);
-  return { ok: true, received, created: [...fresh.values()], rejected, count: received.length };
+  const bound = received
+    .filter((tag) => bind.has(tag.toUpperCase()))
+    .map((tag) => ({ tag, epc: bind.get(tag.toUpperCase())! }));
+  return { ok: true, received, created: [...fresh.values()], bound, rejected, count: received.length };
 }

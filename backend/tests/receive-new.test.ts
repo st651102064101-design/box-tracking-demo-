@@ -81,3 +81,38 @@ describe('returns are separate from receiving', () => {
     expect(rows[0].status).toBe('pending');
   });
 });
+
+describe('receiving unbound RFID tags', () => {
+  const A = 'E2000000000000000000A001';
+  const B = 'E2000000000000000000A002';
+  const C = 'E2000000000000000000A003';
+
+  it('binds a tag to a scanned name and numbers the rest on', async () => {
+    await getDb().insert(boxes).values(box('box-041', 'warehouse'));
+    const res = await send('receive', { items: [{ epc: A }, { epc: B.toLowerCase(), code: 'crate-A' }, { epc: C }], boxType: 'BT-R' });
+    expect(res.status).toBe(200);
+    expect(res.body.count).toBe(3);
+    expect(res.body.bound).toEqual(expect.arrayContaining([
+      { tag: 'box-042', epc: A }, { tag: 'crate-A', epc: B }, { tag: 'box-043', epc: C },
+    ]));
+    expect(await row('box-042')).toMatchObject({ rfidEpc: A, status: 'warehouse' });
+    expect(((await row('crate-A')).data as any).rfidEpc).toBe(B);
+  });
+
+  it('knows the tag afterwards, so it cannot be received twice', async () => {
+    const res = await send('receive', { items: [{ epc: A }], boxType: 'BT-R' });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toContain('box-042');
+  });
+
+  it('refuses one name for two tags and creates nothing', async () => {
+    const res = await send('receive', {
+      items: [{ epc: 'E2000000000000000000B001', code: 'twin' }, { epc: 'E2000000000000000000B002', code: 'TWIN' }],
+      boxType: 'BT-R',
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('duplicate_name');
+    expect(await row('twin')).toBeUndefined();
+  });
+});
+

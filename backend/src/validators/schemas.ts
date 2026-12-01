@@ -173,7 +173,16 @@ export const gateInSchema = z.object({
 
 /** POST /api/gate/receive — new goods. An unknown barcode is registered. */
 export const gateReceiveSchema = z.object({
-  tags: z.array(z.string().min(1)).min(1, 'ต้องมีอย่างน้อย 1 กล่อง').max(500),
+  tags: z.array(z.string().min(1)).max(500).default([]),
+  /** Unbound RFID tags to take in: each is bound to a box. Without a code the
+   *  server names the box next in the running sequence. */
+  items: z
+    .array(z.object({
+      epc: z.string().trim().regex(/^[0-9a-fA-F]{8,128}$/, 'EPC ต้องเป็นเลขฐาน 16'),
+      code: z.string().trim().min(1).max(64).optional(),
+    }))
+    .max(500)
+    .default([]),
   gate: z.number().int().positive(),
   boxType: z.string().trim().optional(),
   supplier: z.string().trim().max(160).optional(),
@@ -182,7 +191,7 @@ export const gateReceiveSchema = z.object({
   plate: z.string().optional(),
   driver: z.string().optional(),
   platform: z.enum(['web', 'pda']).optional(),
-});
+}).refine((v) => v.tags.length + v.items.length > 0, { message: 'ต้องมีอย่างน้อย 1 กล่อง' });
 
 /* ─── ตรวจนับ (cycle count) ────────────────────────────────────────────────*/
 export const cycleCountOpenSchema = z.object({
