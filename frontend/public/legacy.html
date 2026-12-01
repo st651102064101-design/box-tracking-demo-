@@ -3350,6 +3350,8 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 #tab-receive .rcv-sum{flex:1;min-width:160px;font-weight:600;font-variant-numeric:tabular-nums}
 #tab-receive .rcv-sum small{display:block;color:var(--muted);font-weight:400;font-size:12px}
 #tab-receive .rcv-po-lines{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#tab-receive .rcv-po-panel{margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface2)}
+#tab-receive .rcv-po-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 #tab-receive .rcv-po-lines span{padding:4px 10px;border-radius:999px;background:var(--surface2);font-size:13px}
 @media (max-width:600px){#tab-receive .rcv-actionbar{bottom:8px}#tab-receive .rcv-actionbar .btn{flex:1}}
 </style>
@@ -3366,6 +3368,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
         <button type="button" class="btn ghost sm" id="btnPONew">+ สร้าง PO</button>
         <button type="button" class="btn ghost sm" id="btnPOClose">ปิด PO</button></div>
       <div id="poList" class="rcv-po-lines muted small"></div>
+      <div id="poInline" hidden></div>
     </div>
     <div class="card rcv-step reveal d1">
       <div class="rcv-step-hd"><span class="rcv-num">2</span><div><b>ตั้งค่ารับเข้า</b><small>ประตู และประเภทสำหรับบาร์โค้ดใหม่</small></div></div>
@@ -14983,7 +14986,7 @@ function poRunImport(){
       .then(poJson).then(function(){created.push(p.id);}).catch(function(e){failed.push(p.id+' ('+e.message+')');});
   });},Promise.resolve()).then(function(){
     return loadPOs().then(function(){
-      if(!failed.length){closeModal();toast('นำเข้า PO แล้ว',created.length+' ใบ','ok');return;}
+      if(!failed.length){poCloseInline();toast('นำเข้า PO แล้ว',created.length+' ใบ','ok');return;}
       res.pos=res.pos.filter(function(p){return created.indexOf(p.id)<0;});
       poShowPreview(res);
       $('#poError').innerHTML='<div class="banner bad">สร้างได้ '+created.length+' ใบ · ไม่สำเร็จ: '+failed.map(esc).join(', ')+'</div>';
@@ -14997,20 +15000,24 @@ function poDownloadTemplate(){
 }
 function openNewPO(){
   poImportState=null;
-  openModal('<div class="mhead"><h3>สร้างใบสั่งซื้อ</h3><button class="x" data-close>'+IC('close')+'</button></div>'
-    +'<div class="mbody"><div class="grid g2"><div class="field"><label>เลขที่ PO</label><input id="poId" autocomplete="off"></div>'
+  var box=$('#poInline');if(!box)return;
+  box.hidden=false;
+  box.innerHTML='<div class="rcv-po-panel">'
+    +'<div class="rcv-po-title"><b>สร้างใบสั่งซื้อ</b><button type="button" class="btn ghost sm" id="poCancel">ยกเลิก</button></div>'
+    +'<div class="grid g2"><div class="field"><label>เลขที่ PO</label><input id="poId" autocomplete="off"></div>'
     +'<div class="field"><label>ผู้ขาย</label><input id="poSupplier" autocomplete="off"></div></div>'
     +'<div class="grid g2"><div class="field"><label>วันที่และเวลา</label><div class="row" style="gap:8px;flex-wrap:nowrap;"><input id="poDate" type="date" value="'+new Date().toISOString().slice(0,10)+'" style="flex:1;min-width:0;"><input id="poTime" type="time" value="'+new Date().toTimeString().slice(0,5)+'" style="flex:1;min-width:0;"></div></div>'
     +'<div class="field"><label>ผู้ขอสั่งซื้อ</label><input id="poRequester" autocomplete="off" value="'+esc(USER||'')+'"></div></div>'
-    +'<div class="field"><label>รายการที่สั่ง</label><div id="poLines"></div><button type="button" class="btn ghost sm" id="poAddLine">+ เพิ่มรายการ</button>'
+    +'<div class="field"><label>รายการที่สั่ง (พิมพ์ชื่อประเภทกล่องและจำนวน)</label><div id="poLines"></div><button type="button" class="btn ghost sm" id="poAddLine">+ เพิ่มรายการ</button>'
     +'<div class="row" style="gap:8px;margin-top:10px;"><input id="poNtName" placeholder="ประเภทกล่องใหม่ (ถ้ายังไม่มีในระบบ)" autocomplete="off" style="flex:2;"><input id="poNtDim" placeholder="ขนาด ซม. (ถ้ามี)" autocomplete="off" style="flex:1;"><button type="button" class="btn ghost sm" id="poNtAdd">+ เพิ่มประเภท</button></div></div>'
-    +'<div class="field" style="margin-top:14px;"><label>นำเข้าจากไฟล์ Excel (ใบสั่งซื้อหลายใบได้)</label><div class="row" style="gap:8px;"><button type="button" class="btn ghost sm" id="poTemplate">ดาวน์โหลดแม่แบบ</button><button type="button" class="btn ghost sm" id="poPick">เลือกไฟล์</button><input type="file" id="poImportFile" accept=".xlsx,.xls,.csv" style="display:none;"></div>'
+    +'<div class="field" style="margin-top:14px;"><label>หรือนำเข้าจากไฟล์ Excel (ใบสั่งซื้อหลายใบได้)</label><div class="row" style="gap:8px;"><button type="button" class="btn ghost sm" id="poTemplate">ดาวน์โหลดแม่แบบ</button><button type="button" class="btn ghost sm" id="poPick">เลือกไฟล์</button><input type="file" id="poImportFile" accept=".xlsx,.xls,.csv" style="display:none;"></div>'
     +'<div class="muted small" style="margin-top:6px;">คอลัมน์: เลขที่ PO · วันที่ · ผู้ขาย · ประเภทกล่อง · จำนวน (หนึ่งแถวต่อหนึ่งรายการ)</div><div id="poImportPreview"></div></div>'
-    +'<div id="poError"></div></div>'
-    +'<div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn ghost" id="poImportGo" disabled>นำเข้า</button><button class="btn accent" id="poSave">บันทึก PO</button></div>');
-  var sheet=$('#modalSheet');if(sheet)sheet.style.width='640px';
+    +'<div id="poError"></div>'
+    +'<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn ghost" id="poImportGo" disabled>นำเข้า</button><button type="button" class="btn accent" id="poSave">บันทึก PO</button></div>'
+    +'</div>';
   $('#poLines').innerHTML=poLineHtml();
   $('#poLines').insertAdjacentHTML('beforebegin','<datalist id="poTypeList">'+poTypeDatalist()+'</datalist>');
+  $('#poCancel').onclick=poCloseInline;
   $('#poAddLine').onclick=function(){$('#poLines').insertAdjacentHTML('beforeend',poLineHtml());};
   $('#poNtAdd').onclick=poAddType;
   $('#poTemplate').onclick=poDownloadTemplate;
@@ -15025,10 +15032,12 @@ function openNewPO(){
       var body={id:val('poId').trim(),supplier:val('poSupplier').trim(),poDate:val('poDate')||undefined,poTime:val('poTime')||undefined,requestedBy:val('poRequester').trim(),lines:lines};
       return apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)});
     }).then(poJson)
-      .then(function(d){closeModal();toast('สร้าง PO แล้ว',d.id,'ok');return loadPOs().then(function(){setv('rcvPO',d.id);poPicked();});})
+      .then(function(d){poCloseInline();toast('สร้าง PO แล้ว',d.id,'ok');return loadPOs().then(function(){setv('rcvPO',d.id);poPicked();});})
       .catch(function(e){btn.disabled=false;$('#poError').innerHTML='<div class="banner bad">'+esc(e.message)+'</div>';});
   };
+  box.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
+function poCloseInline(){var b=$('#poInline');if(b){b.hidden=true;b.innerHTML='';}poImportState=null;}
 function closePO(){
   var id=poIdTyped();if(!id)return toast('เลือก PO ที่เปิดอยู่ก่อน',null,'err');
   apiFetch('/api/purchase-orders/'+encodeURIComponent(id)+'/close',{method:'POST',headers:authHeaders()})
