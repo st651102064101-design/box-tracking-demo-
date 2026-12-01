@@ -3414,7 +3414,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
     </div>
     <div class="card inv-card" id="irItemsCard">
       <div class="inv-head"><b>รายการสินค้าที่รับ</b><span class="rcv-count" id="invCount">0 กล่อง</span></div>
-      <div class="inv-search ir-scan"><input id="invScan" placeholder="ยิงบาร์โค้ดสินค้า/กล่อง หรือพิมพ์ชื่อ แล้วกด Enter" autocomplete="off" list="invItemList"><datalist id="invItemList"></datalist><button type="button" class="btn ghost" id="irClear" title="ล้าง">✕</button></div>
+      <div class="inv-search ir-scan"><input id="invScan" placeholder="ยิงบาร์โค้ดสินค้า/กล่อง หรือพิมพ์ชื่อ แล้วกด Enter" autocomplete="off" list="invItemList"><datalist id="invItemList"></datalist><button type="button" class="btn ghost" id="irClear" title="ล้าง" hidden>✕</button></div>
       <div class="muted small" id="invHint">ยิงได้เลย ระบบจับคู่กับรายการให้เอง · ไม่มีบาร์โค้ด? พิมพ์ชื่อสินค้าแล้วกด Enter</div>
       <div id="invRows"></div>
       <button type="button" class="ir-add" id="invItemAddBtn">+ เพิ่มรายการสินค้า</button>
@@ -15305,6 +15305,8 @@ function irRender(){
     $('#irChangePo').onclick=function(){irNoPo=false;irRender();};
   }else{bar.hidden=true;bar.innerHTML='';}
   var today=new Date().toISOString().slice(0,10);
+  $('#invPoSearch').parentNode.hidden=!irOpenPos.length;
+  $('#irClear').hidden=!val('invScan');
   cards.hidden=!!irPo||irNoPo;
   cards.innerHTML=irOpenPos.slice().sort(function(a,b){return (b.poDate===today)-(a.poDate===today);}).slice(0,6).map(function(p){
     return '<button type="button" class="ir-card" data-ir-po="'+esc(p.id)+'"><b>'+esc(p.id)+'</b><small>'+esc(p.supplier||'-')+' · '+esc(p.poDate||'')+(p.poDate===today?' · วันนี้':'')+'</small></button>';
@@ -15373,7 +15375,8 @@ function irRestoreDraft(){
   $('#irPoCards').addEventListener('click',function(e){var c=e.target.closest('[data-ir-po]');if(c)irPoLoad(c.getAttribute('data-ir-po')).catch(function(err){toast('เปิด PO ไม่ได้',err.message,'err');});});
   $('#invScan').addEventListener('keydown',function(e){if(e.key==='Enter')irScan();});
   autoScanBind($('#invScan'),irScan);
-  $('#irClear').onclick=function(){setv('invScan','');$('#invScan').focus();};
+  $('#irClear').onclick=function(){setv('invScan','');$('#irClear').hidden=true;$('#invScan').focus();};
+  $('#invScan').addEventListener('input',function(){$('#irClear').hidden=!this.value;});
   $('#invItemAddBtn').onclick=irAddItem;
   $('#irUndo').onclick=irUndo;
   $('#invRows').addEventListener('click',function(e){
