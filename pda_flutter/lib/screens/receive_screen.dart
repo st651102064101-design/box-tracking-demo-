@@ -330,6 +330,22 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
             ),
             if (total > 0)
               Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 0),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () {
+                            c.clearReceiveCodes();
+                            setState(() => _error = null);
+                          },
+                    child: Text(loc.t('ล้างรายการ')),
+                  ),
+                ),
+              ),
+            if (total > 0)
+              Padding(
                 padding: EdgeInsets.fromLTRB(16, 8, 16, bottom + 12),
                 child: SizedBox(
                   width: double.infinity,
