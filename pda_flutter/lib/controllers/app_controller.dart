@@ -506,7 +506,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Toast? toast;
   Timer? _toastTimer;
   final _rnd = Random();
-  StreamSubscription? _tagSub, _trigSub, _statusSub, _barcodeSub;
+  StreamSubscription? _tagSub, _trigSub, _statusSub, _barcodeSub, _rawTagSub;
   final _realtime = RealtimeService();
   Timer? _realtimeDebounce;
   Future<void>? _refreshInFlight;
@@ -562,6 +562,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // used to run first and hold the backend connect — the chip stayed
     // offline for no server-related reason.
     _tagSub = registeredRfidBatches.listen(_onReaderBatch);
+    _rawTagSub = rfid.tagBatches.listen(_onReceiveBatch);
     _trigSub = rfid.triggers.listen(_onReaderTrigger);
     rfid.ensureListening();
     _barcodeSub = rfid.barcodes.listen(deliverBarcode);
@@ -923,6 +924,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _toastTimer?.cancel();
     _tagSub?.cancel();
+    _rawTagSub?.cancel();
     _trigSub?.cancel();
     _statusSub?.cancel();
     _barcodeSub?.cancel();
@@ -1139,8 +1141,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       case Screen.putaway:
         return shelfStep ? ScanInputMode.barcode : scanInputMode;
       case Screen.cycleCount:
-      case Screen.receive:
         return scanInputMode;
+      case Screen.receive:
+        return receivePairEpc != null ? ScanInputMode.barcode : scanInputMode;
       case Screen.rfidInput:
       case Screen.settings:
       case Screen.tagReadWrite:
@@ -1625,6 +1628,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   @visibleForTesting
   void debugReaderTag(String epc) => _onReaderTag(epc);
 
+  /// A raw inventory batch on the receive screen, known tags or not.
+  @visibleForTesting
+  void debugReceiveBatch(List<RfidTagRead> batch) => _onReceiveBatch(batch);
+
   /// Receiving flow: create -> label -> tag -> putaway (see
   /// BoxRegisterScreen), copied from legacy.html's own box-registration +
   /// putaway handlers.
@@ -1656,7 +1663,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   void goReceive() {
     if (!canScan) return;
     screen = Screen.receive;
-    receiveCodes.clear();
+    _resetReceive();
     _syncBarcodeScannerForScreen();
     notifyListeners();
     if (hasIntegratedRfid) _connectReader();
@@ -1683,8 +1690,97 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void clearReceiveCodes() {
-    receiveCodes.clear();
+    _resetReceive();
     notifyListeners();
+  }
+
+  /// Tags in range that name no box yet: EPC -> strongest signal heard.
+  final Map<String, int> receiveTags = {};
+
+  /// Barcode names the operator paired to a tag; the rest are numbered by the
+  /// server when the batch is received.
+  final Map<String, String> receiveTagNames = {};
+
+  /// Taken off the list by hand — a neighbour's tag must not come back.
+  final Set<String> _receiveIgnored = {};
+
+  /// The tag waiting for its barcode. While set the trigger reads barcodes.
+  String? receivePairEpc;
+
+  /// New tags, nearest first.
+  List<String> get receiveTagsByStrength => receiveTags.keys.toList()
+    ..sort((a, b) => receiveTags[b]!.compareTo(receiveTags[a]!));
+
+  void _resetReceive() {
+    receiveCodes.clear();
+    receiveTags.clear();
+    receiveTagNames.clear();
+    _receiveIgnored.clear();
+    receivePairEpc = null;
+  }
+
+  /// Raw reads, including tags no box owns (those never reach _onReaderBatch).
+  void _onReceiveBatch(List<RfidTagRead> batch) {
+    if (screen != Screen.receive ||
+        !hasIntegratedRfid ||
+        _effectiveInputMode != ScanInputMode.rfid) {
+      return;
+    }
+    final minRssi = prefs.rfidMinRssi;
+    var added = false;
+    for (final r in batch) {
+      if (minRssi != null && r.rssi != null && r.rssi! < minRssi) continue;
+      if (registeredBoxForRfidRead(r) != null) continue;
+      final epc = r.epc.trim().toUpperCase();
+      if (epc.isEmpty || _receiveIgnored.contains(epc)) continue;
+      // A tag carrying a printed code is simply that new box.
+      if (epcToAscii(epc) != null) {
+        addReceiveCode(epc);
+        continue;
+      }
+      final rssi = r.rssi ?? -99;
+      final before = receiveTags[epc];
+      if (before == null) added = true;
+      if (before == null || rssi > before) receiveTags[epc] = rssi;
+    }
+    if (added) {
+      rfid.playSound(prefs.rfidSoundId);
+      notifyListeners();
+    }
+  }
+
+  void removeReceiveTag(String epc) {
+    receiveTags.remove(epc);
+    receiveTagNames.remove(epc);
+    _receiveIgnored.add(epc);
+    notifyListeners();
+  }
+
+  void startPairing(String? epc) {
+    receivePairEpc = epc;
+    if (epc != null) rfid.stopInventory();
+    _syncBarcodeScannerForScreen();
+    notifyListeners();
+  }
+
+  /// The barcode scanned for [receivePairEpc].
+  void pairReceiveTag(String raw) {
+    final epc = receivePairEpc;
+    final code = raw.trim();
+    if (epc == null || code.isEmpty) return;
+    final upper = code.toUpperCase();
+    final used = receiveTagNames.entries
+            .any((e) => e.key != epc && e.value.toUpperCase() == upper) ||
+        receiveCodes.any((c) => c.toUpperCase() == upper);
+    final box = S?.box(resolveTag(code));
+    if (used || (box != null && box.status != 'pending')) {
+      toastMsg('ใช้ชื่อนี้ไม่ได้',
+          used ? '$code อยู่ในรายการแล้ว' : '$code มีกล่องอยู่แล้ว',
+          ResultKind.warn);
+      return;
+    }
+    receiveTagNames[epc] = code;
+    startPairing(null);
   }
 
   /// Putaway / move, after an RFID sweep: the boxes are chosen and the trigger
@@ -2714,10 +2810,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         }
         break;
       case Screen.receive:
-        // A numeric EPC names no box, so only text or already-bound tags count.
-        if (epcToAscii(epc) != null || S?.box(resolveTag(epc)) != null) {
-          addReceiveCode(epc);
-        }
+        // Boxes already on file; unknown tags come through _onReceiveBatch.
+        addReceiveCode(epc);
         break;
       case Screen.cycleCount:
         // resolveTag(epc), not the raw hex EPC, is what gets queued — a tag

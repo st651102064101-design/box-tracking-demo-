@@ -6,6 +6,7 @@ import 'package:smarttrace_pda/controllers/app_controller.dart';
 import 'package:smarttrace_pda/screens/home_screen.dart';
 import 'package:smarttrace_pda/screens/receive_screen.dart';
 import 'package:smarttrace_pda/services/i18n.dart';
+import 'package:smarttrace_pda/services/rfid_service.dart';
 
 import 'app_controller_test.dart' show FakeApi, makeController;
 
@@ -27,8 +28,10 @@ class ReceiveApi extends FakeApi {
     String? supplier,
     String? employeeId,
     String? recorder,
+    List<Map<String, String>> items = const [],
   }) async {
     calls.add({
+      'items': items,
       'tags': tags,
       'gate': gate,
       'boxType': boxType,
@@ -149,6 +152,75 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(api.calls.single['boxType'], 'BT-009');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('unknown tags list nearest first, pair by barcode or auto name',
+      (tester) async {
+    _tall(tester);
+    final api = ReceiveApi();
+    final c = await makeController(api);
+    c.debugHasIntegratedRfid = true;
+    c.S!.boxtypes.clear();
+    c.goReceive();
+    c.setScanInputMode(ScanInputMode.rfid);
+    await tester.pumpWidget(_wrap(c, const ReceiveScreen()));
+    await tester.pump();
+
+    RfidTagRead read(String epc, int rssi) =>
+        RfidTagRead(epc: epc, rssi: rssi, readAt: DateTime.now());
+    const far = 'E2000000000000000000A001';
+    const near = 'E2000000000000000000A002';
+    c.debugReceiveBatch(
+        [read(far, -70), read(near, -30), read(far, -65)]);
+    await tester.pump();
+    expect(c.receiveTagsByStrength, [near, far]);
+    expect(find.text('ยืนยันรับเข้า (2)'), findsOneWidget);
+
+    await tester.tap(find.text('ยิงบาร์โค้ด').first);
+    await tester.pump();
+    c.deliverBarcode('crate-7');
+    await tester.pump();
+    expect(c.receiveTagNames[near], 'crate-7');
+    expect(c.receivePairEpc, isNull);
+
+    // A removed neighbour tag does not come back on the next sweep.
+    c.debugReceiveBatch([read('E2000000000000000000A003', -80)]);
+    c.removeReceiveTag('E2000000000000000000A003');
+    c.debugReceiveBatch([read('E2000000000000000000A003', -20)]);
+    await tester.pump();
+    expect(c.receiveTags.length, 2);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('new tags are sent to be bound', (tester) async {
+    _tall(tester);
+    final api = ReceiveApi();
+    final c = await makeController(api);
+    c.debugHasIntegratedRfid = true;
+    c.S!.boxtypes['BT-CRT'] = {'id': 'BT-CRT', 'name': 'ลัง'};
+    c.goReceive();
+    c.setScanInputMode(ScanInputMode.rfid);
+    await tester.pumpWidget(_wrap(c, const ReceiveScreen()));
+    await tester.pump();
+    c.debugReceiveBatch(
+        [
+      RfidTagRead(
+          epc: 'E2000000000000000000A001', rssi: -40, readAt: DateTime.now())
+    ]);
+    await tester.pump();
+    await tester.tap(find.text('ลัง'));
+    await tester.pump();
+    await tester.tap(find.text('ยืนยันรับเข้า (1)'));
+    await tester.pump();
+    await tester.pump();
+    expect(api.calls.single['items'], [
+      {'epc': 'E2000000000000000000A001'}
+    ]);
+    expect(c.receiveTags, isEmpty);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
   });

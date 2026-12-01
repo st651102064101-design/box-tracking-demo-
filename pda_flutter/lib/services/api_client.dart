@@ -278,11 +278,13 @@ class ApiClient {
     String? supplier,
     String? employeeId,
     String? recorder,
+    List<Map<String, String>> items = const [],
   }) async {
     return await _send(() => http.post(_u('/api/gate/receive'),
         headers: _headers,
         body: jsonEncode({
           'tags': tags,
+          if (items.isNotEmpty) 'items': items,
           'gate': gate,
           'platform': 'pda',
           if (boxType != null) 'boxType': boxType,

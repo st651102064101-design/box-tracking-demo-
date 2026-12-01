@@ -22,7 +22,8 @@ class ReceiveScreen extends StatefulWidget {
 }
 
 class _ReceiveScreenState extends State<ReceiveScreen> {
-  late final AppController _c = context.read<AppController>();
+  // Read in initState: dispose may no longer look anything up in context.
+  late final AppController _c;
   final _supplier = TextEditingController();
   final _supplierFocus = FocusNode();
   String? _type;
@@ -37,6 +38,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
   @override
   void initState() {
     super.initState();
+    _c = context.read<AppController>();
     // The scan capture takes focus back whenever it is lost; park it while
     // the supplier name is being typed.
     _supplierFocus.addListener(() {
@@ -82,10 +84,15 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
   Future<void> _submit() async {
     final c = _c;
     final tags = List<String>.from(c.receiveCodes);
-    if (tags.isEmpty || _saving) return;
+    final items = [
+      for (final epc in c.receiveTagsByStrength)
+        {'epc': epc, if (c.receiveTagNames[epc] != null) 'code': c.receiveTagNames[epc]!},
+    ];
+    if ((tags.isEmpty && items.isEmpty) || _saving) return;
     final types = _types(c);
     final type = _type ?? (types.length == 1 ? types.single.key : null);
-    if (type == null && tags.any((t) => c.S?.box(t) == null)) {
+    if (type == null &&
+        (items.isNotEmpty || tags.any((t) => c.S?.box(t) == null))) {
       setState(() => _error = 'เลือกประเภทกล่องก่อน');
       return;
     }
@@ -96,6 +103,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     try {
       final r = await c.api.gateReceive(
         tags: tags,
+        items: items,
         gate: int.tryParse(c.gate) ?? 0,
         boxType: type,
         supplier: _supplier.text.trim(),
@@ -103,9 +111,13 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
         recorder: c.emp?.name,
       );
       final rejected = (r['rejected'] as List?)?.join(', ') ?? '';
+      final named = ((r['bound'] as List?) ?? const [])
+          .map((b) => (b as Map)['tag'])
+          .join(', ');
       c.toastMsg(
           'รับเข้าแล้ว',
           '${r['count']} กล่อง · รอจัดเก็บ'
+              '${named.isEmpty ? '' : ' · $named'}'
               '${rejected.isEmpty ? '' : ' · ไม่รับ: $rejected'}',
           rejected.isEmpty ? ResultKind.ok : ResultKind.warn);
       c.clearReceiveCodes();
@@ -120,6 +132,57 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     }
   }
 
+  /// One unbound tag: its signal, the name it will get, pair and remove.
+  Widget _tagRow(AppController c, LocaleController loc, String epc) {
+    final name = c.receiveTagNames[epc];
+    final waiting = c.receivePairEpc == epc;
+    final tail = epc.length > 8 ? epc.substring(epc.length - 8) : epc;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Panel(
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+        radius: 14,
+        color: waiting ? C.limeBg : null,
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(name ?? loc.t('ตั้งชื่ออัตโนมัติ'),
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w700)),
+                  Text(
+                      waiting
+                          ? loc.t('ยิงบาร์โค้ดของกล่องนี้')
+                          : '…$tail · ${c.receiveTags[epc]} dBm',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: waiting ? C.limeDeep : C.muted,
+                          fontFamily: waiting ? null : 'monospace')),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: _saving
+                  ? null
+                  : () => c.startPairing(waiting ? null : epc),
+              child: Text(loc.t(waiting ? 'ยกเลิก' : 'ยิงบาร์โค้ด')),
+            ),
+            IconButton(
+              icon: Icon(Icons.close, color: C.faint),
+              onPressed: () {
+                if (waiting) c.startPairing(null);
+                c.removeReceiveTag(epc);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.watch<AppController>();
@@ -130,12 +193,17 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     final types = _types(c);
     final chosen = _type ?? (types.length == 1 ? types.single.key : null);
 
+    final pairing = c.receivePairEpc;
+    final total = codes.length + c.receiveTags.length;
+
     return ScanCapture(
-      enabled: !isRfid &&
+      enabled: (!isRfid || pairing != null) &&
           !_supplierFocus.hasFocus &&
           !_saving &&
           !_addingType,
-      onScan: c.addReceiveCode,
+      onScan: (raw) => c.receivePairEpc != null
+          ? c.pairReceiveTag(raw)
+          : c.addReceiveCode(raw),
       child: AutoHideHeader(
         header: StickyHeader(
           onBack: c.backToHome,
@@ -200,6 +268,16 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
                             fontWeight: FontWeight.w700)),
                   ],
                   const SizedBox(height: 12),
+                  if (c.receiveTags.isNotEmpty) ...[
+                    Caption(
+                        '${loc.t('แท็กใหม่')} ${c.receiveTags.length} · ${loc.t('ใกล้สุดอยู่บน')}'),
+                    const SizedBox(height: 4),
+                    Text(loc.t('ไม่ยิงบาร์โค้ด ระบบจะตั้งชื่อให้ตามลำดับ'),
+                        style: TextStyle(fontSize: 12, color: C.muted)),
+                    const SizedBox(height: 8),
+                    for (final epc in c.receiveTagsByStrength)
+                      _tagRow(c, loc, epc),
+                  ],
                   for (final code in codes.reversed)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
@@ -238,7 +316,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
                 ],
               ),
             ),
-            if (codes.isNotEmpty)
+            if (total > 0)
               Padding(
                 padding: EdgeInsets.fromLTRB(16, 8, 16, bottom + 12),
                 child: SizedBox(
@@ -253,7 +331,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
                     ),
                     child: Text(_saving
                         ? loc.t('กำลังบันทึก…')
-                        : '${loc.t('ยืนยันรับเข้า')} (${codes.length})'),
+                        : '${loc.t('ยืนยันรับเข้า')} ($total)'),
                   ),
                 ),
               ),
