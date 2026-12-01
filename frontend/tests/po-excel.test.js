@@ -1,0 +1,75 @@
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { describe, it, expect } from 'vitest';
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const html = read('../public/legacy.html');
+
+// The PO importer is plain page script, so it is run here against the same
+// SheetJS build the page ships with.
+const bundle = html.match(/<script>\/\*! xlsx\.js[\s\S]*?<\/script>/)[0]
+  .replace(/^<script>/, '').replace(/<\/script>$/, '');
+const fns = html.slice(html.indexOf('var PO_HEAD='), html.indexOf('function poShowPreview('));
+
+function loadPoParser() {
+  const ctx = { window: {}, S: { boxtypes: { 'BT-001': { id: 'BT-001', name: 'ลังพลาสติก 60L' } } } };
+  vm.createContext(ctx);
+  vm.runInContext(bundle + '\n;var XLSX_OK = typeof XLSX !== "undefined";', ctx);
+  vm.runInContext(fns, ctx);
+  return ctx;
+}
+
+function workbook(ctx, aoa) {
+  const ws = ctx.XLSX.utils.aoa_to_sheet(aoa);
+  const wb = ctx.XLSX.utils.book_new();
+  ctx.XLSX.utils.book_append_sheet(wb, ws, 'PO');
+  return ctx.XLSX.read(ctx.XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), { type: 'array', cellDates: true });
+}
+
+describe('purchase orders from Excel', () => {
+  it('the page has the template, the file picker, the new type row and the import button', () => {
+    for (const id of ['poNtAdd', 'poNtName', 'poImportFile', 'poImportGo', 'poTemplate', 'poPick']) {
+      expect(html).toContain(`id="${id}"`);
+    }
+    expect(html).toContain("apiFetch('/api/purchase-orders',{method:'POST'");
+  });
+
+  it('reads several POs from one sheet, grouping lines by PO number', () => {
+    const ctx = loadPoParser();
+    expect(ctx.XLSX_OK).toBe(true);
+    const wb = workbook(ctx, [
+      ['เลขที่ PO', 'วันที่', 'ผู้ขาย', 'ประเภทกล่อง', 'จำนวน'],
+      ['PO-1', '2026-12-01', 'ABC', 'ลังพลาสติก 60L', 10],
+      ['PO-1', '2026-12-01', 'ABC', 'BT-001', 5],
+      ['PO-2', '03/12/2026', 'XYZ', 'ลังพลาสติก 60L', 3],
+    ]);
+    const res = ctx.poParseWorkbook(wb);
+    expect(res.errors).toEqual([]);
+    expect(res.pos).toEqual([
+      { id: 'PO-1', poDate: '2026-12-01', supplier: 'ABC', lines: [{ boxType: 'BT-001', qty: 15 }] },
+      { id: 'PO-2', poDate: '2026-12-03', supplier: 'XYZ', lines: [{ boxType: 'BT-001', qty: 3 }] },
+    ]);
+  });
+
+  it('names the row when a box type is unknown or a quantity is not a whole number', () => {
+    const ctx = loadPoParser();
+    const wb = workbook(ctx, [
+      ['เลขที่ PO', 'ประเภทกล่อง', 'จำนวน'],
+      ['PO-9', 'ไม่มีในระบบ', 2],
+      ['PO-9', 'ลังพลาสติก 60L', 1.5],
+      ['', 'ลังพลาสติก 60L', 1],
+    ]);
+    const res = ctx.poParseWorkbook(wb);
+    expect(res.errors).toEqual([
+      'แถว 2: ไม่รู้จักประเภท "ไม่มีในระบบ" (เพิ่มประเภทใหม่ในฟอร์มก่อน)',
+      'แถว 3: จำนวนต้องเป็นจำนวนเต็มบวก',
+      'แถว 4: ไม่มีเลขที่ PO',
+    ]);
+  });
+
+  it('refuses a file without the PO or quantity columns', () => {
+    const ctx = loadPoParser();
+    expect(ctx.poParseWorkbook(workbook(ctx, [['a', 'b'], [1, 2]])).error).toContain('เลขที่ PO');
+    expect(ctx.poParseWorkbook(workbook(ctx, [['เลขที่ PO', 'x'], ['PO-1', 'y']])).error).toContain('ประเภทกล่อง');
+  });
+});
