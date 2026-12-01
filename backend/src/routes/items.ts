@@ -157,6 +157,22 @@ itemsRouter.put(
   }),
 );
 
+/** What every box holds, keyed by box tag, for the box table. */
+itemsRouter.get(
+  '/boxes',
+  requirePermission('box.view'),
+  asyncHandler(async (_req, res) => {
+    const rows = await getDb()
+      .select({ tag: boxItems.boxTag, itemId: boxItems.itemId, qty: boxItems.qty, name: items.name, unit: items.unit })
+      .from(boxItems)
+      .innerJoin(items, eq(items.id, boxItems.itemId))
+      .orderBy(asc(items.name));
+    const byTag: Record<string, { itemId: string; qty: number; name: string; unit: string }[]> = {};
+    for (const { tag, ...line } of rows) (byTag[tag] ??= []).push(line);
+    res.json({ boxes: byTag });
+  }),
+);
+
 /** The items a box holds right now, with names and units. */
 itemsRouter.get(
   '/boxes/:tag',

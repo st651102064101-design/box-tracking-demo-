@@ -113,8 +113,16 @@ describe('what a box holds (Inventory only)', () => {
     expect((await api().put('/api/items/boxes/NO-SUCH').set(auth(ctx.token)).send({ items: [] })).status).toBe(404);
   });
 
+  it('lists what every box holds, keyed by tag', async () => {
+    await api().put('/api/items/boxes/BOX-ITM-1').set(auth(ctx.token)).send({ items: [{ itemId: 'ITM-0002', qty: 3 }] });
+    const res = await api().get('/api/items/boxes').set(auth(ctx.token));
+    expect(res.status).toBe(200);
+    expect(res.body.boxes['BOX-ITM-1']).toEqual([{ itemId: 'ITM-0002', qty: 3, name: 'น้ำดื่ม', unit: '' }]);
+  });
+
   it('is closed to other systems', async () => {
     await setSystem('full');
+    expect((await api().get('/api/items/boxes').set(auth(ctx.token))).status).toBe(409);
     expect((await api().get('/api/items/boxes/BOX-ITM-1').set(auth(ctx.token))).status).toBe(409);
     await setSystem('inventory');
   });

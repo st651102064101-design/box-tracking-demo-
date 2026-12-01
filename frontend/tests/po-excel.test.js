@@ -131,6 +131,13 @@ describe('purchase orders from Excel', () => {
     expect(html).toContain("var newTags=rcvCodes.filter(");
   });
 
+  it('the box table shows the products in each box, in Inventory only', () => {
+    expect(html).toContain('function invBoxColumn(');
+    expect(html).toContain("apiFetch('/api/items/boxes',");
+    expect(html).toContain("th.textContent='สินค้าในกล่อง'");
+    expect(html).toContain('emptyRow(poInvMode()?9:8,');
+  });
+
   it('master data has the item list and custom fields, hidden outside Inventory', () => {
     expect(html).toContain('id="stabItem" style="display:none;"');
     expect(html).toContain('id="ssec-item"');

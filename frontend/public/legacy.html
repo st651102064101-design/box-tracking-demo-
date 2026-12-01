@@ -18095,6 +18095,20 @@ function invFieldsSave(){
   $('#invFieldsSave').onclick=invFieldsSave;
 })();
 
+/* Inventory: the box table shows what each box holds. */
+var invBoxContents={};
+function invBoxCell(tag){var l=invBoxContents[tag]||[];return l.length?l.map(function(i){return esc(i.name)+' <span class="mono">× '+i.qty+'</span>'+(i.unit?' '+esc(i.unit):'');}).join('<br>'):'<span class="muted small">-</span>';}
+function invBoxText(tag){return (invBoxContents[tag]||[]).map(function(i){return i.name;}).join(' ');}
+function invBoxColumn(){
+  var body=$('#boxBody');if(!body)return;
+  var tr=body.closest('table').querySelector('thead tr'),th=$('#thBoxItems');
+  if(!poInvMode()){if(th)th.remove();return;}
+  if(!th){th=document.createElement('th');th.id='thBoxItems';th.textContent='สินค้าในกล่อง';tr.insertBefore(th,tr.children[2]);}
+  apiFetch('/api/items/boxes',{headers:authHeaders()}).then(poJson).then(function(d){
+    invBoxContents=d.boxes||{};
+    [].forEach.call(document.querySelectorAll('#boxBody td[data-bi]'),function(td){td.innerHTML=invBoxCell(td.getAttribute('data-bi'));});
+  }).catch(function(){});
+}
 function renderSetup(){
   invItemsRender();
   refreshStabBadges();
@@ -18151,7 +18165,7 @@ function renderSetup(){
   var sb=val('schBox').toLowerCase();var fs=val('filtBoxStatus');
   var bx=Object.values(S.boxes).filter(function(b){
     if(fs&&b.status!==fs)return false;
-    return !sb||(b.tag+typeName(b.type)+custName(b.customer)).toLowerCase().indexOf(sb)>=0;
+    return !sb||(b.tag+typeName(b.type)+custName(b.customer)+(poInvMode()?invBoxText(b.tag):'')).toLowerCase().indexOf(sb)>=0;
   }).sort(function(a,b){
     if(uiSort.box==='az'||uiSort.box==='za'){var m=uiSort.box==='za'?-1:1;return m*String(a.tag||'').localeCompare(String(b.tag||''),undefined,{numeric:true,sensitivity:'base'});}
     var dir=uiSort.box==='asc'?1:-1;var ta=new Date(a.regAt||a.lastSeenAt||0).getTime();var tb=new Date(b.regAt||b.lastSeenAt||0).getTime();if(ta!==tb)return dir*(ta-tb);return dir*(a.tag<b.tag?-1:1);
@@ -18169,10 +18183,11 @@ function renderSetup(){
        ตรงๆ แทน เหมือนพฤติกรรมแถวของตารางคลังกล่อง, ส่วนลบใช้บาร์เลือกหลายรายการ
        ด้านล่าง (bulkBoxDel) ซึ่งมีอยู่แล้วและรองรับลบทีละหลายใบได้ดีกว่าปุ่มเดี่ยว */
     return '<tr data-tag="'+esc(b.tag)+'" style="cursor:pointer;" onclick="if(event.target.type!==\'checkbox\')editBox(\''+esc(b.tag)+'\')"><td class="cb-td"><input type="checkbox" class="row-cb box-cb" data-tag="'+esc(b.tag)+'"></td>'
-      +'<td class="mono"><b>'+esc(b.tag)+'</b></td><td>'+esc(typeName(b.type))+'</td><td class="r mono">'+money(b.value)+'</td>'
+      +'<td class="mono"><b>'+esc(b.tag)+'</b></td>'+(poInvMode()?'<td data-bi="'+esc(b.tag)+'">'+invBoxCell(b.tag)+'</td>':'')+'<td>'+esc(typeName(b.type))+'</td><td class="r mono">'+money(b.value)+'</td>'
       +'<td>'+statusPill(b.status,b)+rfidBadge(b)+'</td><td>'+locOrCust+'</td><td>'+lotExpCell+'</td><td class="r mono">'+nf(b.cycles)+'</td>'
     + '</tr>';
-  }).join(''):emptyRow(8,'ยังไม่มีกล่อง');
+  }).join(''):emptyRow(poInvMode()?9:8,'ยังไม่มีกล่อง');
+  invBoxColumn();
   var totalWh=Object.values(S.boxes).filter(function(b){return b.status==='warehouse';}).length;
   var totalPending=Object.values(S.boxes).filter(function(b){return b.status==='pending';}).length;
   $('#cntBox').innerHTML=Object.keys(S.boxes).length+' ใบ · <span style="color:var(--ink)">ในคลัง '+totalWh+'</span>'+(totalPending?' · <span style="color:var(--warn)">รอเข้าคลัง '+totalPending+'</span>':'');
