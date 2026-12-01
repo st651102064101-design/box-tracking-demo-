@@ -35,6 +35,14 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
   final Map<String, String> _added = {};
   String? _error;
 
+  /// Open purchase orders to check the batch against. Optional: no PO picked
+  /// means the batch is received without a PO check.
+  List<Map<String, dynamic>> _openPos = const [];
+  String? _poId;
+
+  /// The PO comparison the server returned for the last saved batch.
+  Map<String, dynamic>? _poResult;
+
   @override
   void initState() {
     super.initState();
@@ -44,6 +52,17 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     _supplierFocus.addListener(() {
       if (mounted) setState(() {});
     });
+    unawaited(_loadPos());
+  }
+
+  /// Offline or failing, the picker just stays empty — receiving still works.
+  Future<void> _loadPos() async {
+    try {
+      final pos = await _c.api.listOpenPurchaseOrders();
+      if (mounted) setState(() => _openPos = pos);
+    } catch (_) {
+      if (mounted) setState(() => _openPos = const []);
+    }
   }
 
   @override
@@ -99,6 +118,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     setState(() {
       _saving = true;
       _error = null;
+      _poResult = null;
     });
     try {
       final r = await c.api.gateReceive(
@@ -109,7 +129,12 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
         supplier: _supplier.text.trim(),
         employeeId: c.emp?.id,
         recorder: c.emp?.name,
+        poId: _poId,
       );
+      if (mounted) {
+        setState(() =>
+            _poResult = (r['po'] as Map?)?.cast<String, dynamic>());
+      }
       final rejected = (r['rejected'] as List?)?.join(', ') ?? '';
       final named = ((r['bound'] as List?) ?? const [])
           .map((b) => (b as Map)['tag'])
@@ -134,6 +159,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
           gate: int.tryParse(c.gate) ?? 0,
           boxType: type,
           supplier: _supplier.text.trim(),
+          poId: _poId,
         );
         c.clearReceiveCodes();
         c.toastMsg('บันทึกออฟไลน์', 'รอ sync · ${tags.length + items.length} กล่อง',
@@ -142,6 +168,48 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// The server's PO comparison for the batch just saved: per box type how
+  /// many of the PO are now received, what is still open, and anything over
+  /// the PO or not on it at all.
+  Widget _poResultCard(LocaleController loc, Map<String, dynamic> po) {
+    final lines = ((po['lines'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final over = ((po['over'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final notOnPo = ((po['notOnPo'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final clean = over.isEmpty && notOnPo.isEmpty;
+    return Panel(
+      padding: const EdgeInsets.all(14),
+      radius: 14,
+      color: clean ? null : C.limeBg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${loc.t('ตรวจกับใบสั่งซื้อ')} ${po['id']}',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          for (final l in lines)
+            Text(
+                '${l['boxType']} · ${loc.t('รับแล้ว')} ${l['received']} / ${l['qty']}'
+                ' · ${loc.t('คงเหลือ')} ${l['remaining']}',
+                style: TextStyle(fontSize: 13, color: C.ink)),
+          for (final o in over)
+            Text('${loc.t('เกินใบสั่งซื้อ')} ${o['boxType']} · ${o['count']}',
+                style: TextStyle(
+                    fontSize: 13, color: C.red, fontWeight: FontWeight.w700)),
+          for (final n in notOnPo)
+            Text('${loc.t('ไม่อยู่ในใบสั่งซื้อ')} ${n['boxType']} · ${n['count']}',
+                style: TextStyle(
+                    fontSize: 13, color: C.red, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
   }
 
   /// One unbound tag: its signal, the name it will get, pair and remove.
@@ -232,6 +300,28 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
                     ScanModeToggle(onChanged: (_) {}),
                     const SizedBox(height: 12),
                   ],
+                  if (_openPos.isNotEmpty) ...[
+                    Caption(loc.t('ใบสั่งซื้อ (ไม่บังคับ)')),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final po in _openPos)
+                          ChoiceChip(
+                            label: Text('${po['id']}'),
+                            selected: _poId == '${po['id']}',
+                            onSelected: _saving
+                                ? null
+                                : (on) => setState(() {
+                                      _poId = on ? '${po['id']}' : null;
+                                      _poResult = null;
+                                    }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   Caption(loc.t('ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)')),
                   const SizedBox(height: 8),
                   Wrap(
@@ -278,6 +368,10 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
                             fontSize: 13,
                             color: C.red,
                             fontWeight: FontWeight.w700)),
+                  ],
+                  if (_poResult != null) ...[
+                    const SizedBox(height: 10),
+                    _poResultCard(loc, _poResult!),
                   ],
                   const SizedBox(height: 12),
                   if (c.receiveTags.isNotEmpty) ...[

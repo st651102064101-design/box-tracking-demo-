@@ -2116,6 +2116,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     required int gate,
     String? boxType,
     String? supplier,
+    String? poId,
   }) {
     outbox.add(OutboxTx(
       type: 'receive',
@@ -2128,6 +2129,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       ts: DateTime.now().toUtc().toIso8601String(),
       boxType: boxType,
       supplier: supplier,
+      poId: poId,
     ));
     _saveOutbox();
     notifyListeners();
@@ -2196,6 +2198,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         supplier: tx.supplier,
         employeeId: tx.employeeId,
         recorder: tx.recorder,
+        poId: tx.poId,
       );
     }
     if (tx.type == 'in') {

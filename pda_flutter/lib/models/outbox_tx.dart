@@ -43,6 +43,9 @@ class OutboxTx {
   final String? supplier;
   final List<Map<String, String>>? items;
 
+  /// receive-only — the open purchase order the batch was checked against.
+  final String? poId;
+
   OutboxTx({
     required this.type,
     required this.tags,
@@ -61,6 +64,7 @@ class OutboxTx {
     this.boxType,
     this.supplier,
     this.items,
+    this.poId,
   });
 
   Map<String, dynamic> toJson() => {
@@ -82,9 +86,11 @@ class OutboxTx {
         if (boxType != null) 'boxType': boxType,
         if (supplier != null) 'supplier': supplier,
         if (items != null) 'items': items,
+        if (poId != null) 'poId': poId,
       };
 
   factory OutboxTx.fromJson(Map<String, dynamic> j) => OutboxTx(
+        poId: j['poId']?.toString(),
         boxType: j['boxType'] as String?,
         supplier: j['supplier'] as String?,
         items: (j['items'] as List?)

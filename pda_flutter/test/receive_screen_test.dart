@@ -14,6 +14,9 @@ import 'app_controller_test.dart' show FakeApi, makeController;
 class ReceiveApi extends FakeApi {
   final calls = <Map<String, dynamic>>[];
   final types = <Map<String, String>>[];
+  final pos = <Map<String, dynamic>>[];
+  @override
+  Future<List<Map<String, dynamic>>> listOpenPurchaseOrders() async => pos;
   @override
   Future<Map<String, dynamic>> createBoxType(
       {required String name, String dim = ''}) async {
@@ -30,8 +33,10 @@ class ReceiveApi extends FakeApi {
     String? employeeId,
     String? recorder,
     List<Map<String, String>> items = const [],
+    String? poId,
   }) async {
     calls.add({
+      'poId': poId,
       'items': items,
       'tags': tags,
       'gate': gate,
@@ -226,6 +231,33 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+  testWidgets('a batch can be checked against an open PO', (tester) async {
+    _tall(tester);
+    final api = ReceiveApi()
+      ..pos.add({'id': 'PO-0007', 'supplier': 'ABC'});
+    final c = await makeController(api);
+    c.S!.boxtypes['BT-CRT'] = {'id': 'BT-CRT', 'name': 'ลังพลาสติก 60L'};
+    c.goReceive();
+    c.setScanInputMode(ScanInputMode.barcode);
+    await tester.pumpWidget(_wrap(c, const ReceiveScreen()));
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.text('PO-0007'));
+    await tester.pump();
+    c.deliverBarcode('box-021');
+    await tester.pump();
+    await tester.tap(find.text('ลังพลาสติก 60L'));
+    await tester.pump();
+    await tester.tap(find.text('ยืนยันรับเข้า (1)'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(api.calls.single['poId'], 'PO-0007');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('with no connection, new goods wait in the outbox', (tester) async {
     _tall(tester);
     final api = _OfflineReceiveApi();
@@ -261,6 +293,7 @@ class _OfflineReceiveApi extends FakeApi {
     String? supplier,
     String? employeeId,
     String? recorder,
+    String? poId,
   }) async {
     throw const SocketException('offline');
   }

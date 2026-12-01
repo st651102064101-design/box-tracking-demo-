@@ -279,6 +279,7 @@ class ApiClient {
     String? supplier,
     String? employeeId,
     String? recorder,
+    String? poId,
   }) async {
     return await _send(() => http.post(_u('/api/gate/receive'),
         headers: _headers,
@@ -292,7 +293,19 @@ class ApiClient {
           if (employeeId != null && employeeId.isNotEmpty)
             'employeeId': employeeId,
           if (recorder != null) 'recorder': recorder,
+          if (poId != null && poId.isNotEmpty) 'poId': poId,
         }))) as Map<String, dynamic>;
+  }
+
+  /// GET /api/purchase-orders?status=open — the open POs to pick from on the
+  /// receive screen. Returns the `items` list as-is.
+  Future<List<Map<String, dynamic>>> listOpenPurchaseOrders() async {
+    final r = await _send(() => http.get(
+        _u('/api/purchase-orders?status=open'),
+        headers: _headers)) as Map<String, dynamic>;
+    return ((r['items'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
   }
 
   /// Creates a box type under the next free BT- code and returns it.
