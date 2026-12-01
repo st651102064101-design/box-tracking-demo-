@@ -38,6 +38,7 @@ enum Screen {
   tagReadWrite,
   putaway,
   receive,
+  summary,
 }
 
 /// Which physical input a trigger pull means right now on screens that
@@ -1142,6 +1143,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         return shelfStep ? ScanInputMode.barcode : scanInputMode;
       case Screen.cycleCount:
         return scanInputMode;
+      case Screen.summary:
+        return null;
       case Screen.receive:
         return receivePairEpc != null ? ScanInputMode.barcode : scanInputMode;
       case Screen.rfidInput:
@@ -1659,6 +1662,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   // ═══════════════════════ receive (new goods) ═════════════════════════════
   /// Codes waiting to be received, in scan order.
   final List<String> receiveCodes = [];
+
+  void goSummary() {
+    screen = Screen.summary;
+    _syncBarcodeScannerForScreen();
+    notifyListeners();
+  }
 
   void goReceive() {
     if (!canScan) return;

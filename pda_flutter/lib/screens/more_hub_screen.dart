@@ -29,6 +29,7 @@ class MoreHubScreen extends StatelessWidget {
     6: 'transfer',
     7: 'binCheck',
     8: 'register',
+    9: 'summary',
   };
 
   KeyEventResult _onKey(AppController c, KeyEvent event) {
@@ -55,6 +56,9 @@ class MoreHubScreen extends StatelessWidget {
         break;
       case 'transfer':
         c.goTransfer();
+        break;
+      case 'summary':
+        c.goSummary();
         break;
       case 'binCheck':
         c.goLocationInquiry();
@@ -183,6 +187,16 @@ class MoreHubScreen extends StatelessWidget {
                     title: loc.t('เช็คช่อง'),
                     sub: loc.t('ยิงชั้นวางเพื่อดูว่าควรมีกล่องอะไร'),
                     onTap: c.goLocationInquiry,
+                  ),
+                  const SizedBox(height: 10),
+                  _tile(
+                    number: 9,
+                    icon: Icons.bar_chart,
+                    color: C.ink2,
+                    bg: C.neutralBg,
+                    title: loc.t('สรุปคลัง'),
+                    sub: loc.t('จำนวนกล่องในคลังนี้ แยกตามสถานะ'),
+                    onTap: c.goSummary,
                   ),
                   if (c.hasIntegratedRfid) ...[
                     const SizedBox(height: 10),

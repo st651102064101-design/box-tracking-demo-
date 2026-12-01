@@ -13,6 +13,7 @@ import 'rfid_input_screen.dart';
 import 'rfid_locate_screen.dart';
 import 'box_register_screen.dart';
 import 'receive_screen.dart';
+import 'summary_screen.dart';
 import 'transfer_screen.dart';
 import 'cycle_count_screen.dart';
 import 'more_hub_screen.dart';
@@ -106,6 +107,8 @@ class RootScreen extends StatelessWidget {
         return const TransferScreen(key: ValueKey('transfer'));
       case Screen.receive:
         return const ReceiveScreen(key: ValueKey('receive'));
+      case Screen.summary:
+        return const SummaryScreen(key: ValueKey('summary'));
       case Screen.putaway:
         return const TransferScreen(key: ValueKey('putaway'), putaway: true);
       case Screen.cycleCount:
