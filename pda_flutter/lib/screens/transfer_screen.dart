@@ -246,6 +246,15 @@ class _TransferScreenState extends State<TransferScreen> {
     final c = context.watch<AppController>();
     final loc = context.watch<LocaleController>();
     final bottom = MediaQuery.of(context).padding.bottom;
+    // Where the operator is in the three steps, so the next one is never a guess.
+    final step = widget.putaway
+        ? (_target == null && _bulkDest == null && !c.shelfStep
+            ? 1
+            : (c.shelfStep || _target != null && _dest == null) ? 2 : 3)
+        : null;
+    final stepHint = step == null
+        ? null
+        : '${loc.t('ขั้นที่')} $step/3 · ${loc.t(const {1: 'เลือกกล่องที่จะจัดเก็บ', 2: 'ยิงบาร์โค้ดชั้นวาง', 3: 'กดยืนยันจัดเก็บ'}[step]!)}';
     final isRfid = c.scanInputMode == ScanInputMode.rfid;
     final shelving = isRfid && c.shelfStep;
     final found =
@@ -268,7 +277,7 @@ class _TransferScreenState extends State<TransferScreen> {
           onBack: shelving ? _backToSweep : c.backToHome,
           title: Text(loc.t(widget.putaway ? 'จัดเก็บเข้าชั้น' : 'ย้ายตำแหน่ง')),
           subtitle: Text(widget.putaway
-              ? '${loc.t('รอจัดเก็บ')} ${_candidates(c).length} ${loc.t('กล่อง')}'
+              ? '${loc.t('รอจัดเก็บ')} ${_candidates(c).length} ${loc.t('กล่อง')} · $stepHint'
               : loc.t(isRfid
                   ? 'เหนี่ยวไกเพื่อกวาดหลายกล่องพร้อมกัน'
                   : _scanPrompt)),
