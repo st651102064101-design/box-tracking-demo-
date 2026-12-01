@@ -3411,6 +3411,9 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 .pq-modal .pq-line{display:grid;grid-template-columns:minmax(0,1fr) 96px 44px;gap:8px;margin-bottom:8px}
 .pq-modal .pq-line input{font-size:16px;padding:12px 14px;min-width:0}
 .pq-modal .pq-qty{text-align:center}
+/* The quantity shows once the item has a name. */
+.pq-modal .pq-line:not(.has-name){grid-template-columns:minmax(0,1fr) 44px}
+.pq-modal .pq-line:not(.has-name) .pq-qty{display:none}
 .pq-modal .pq-name:placeholder-shown~.pq-del{visibility:hidden}
 .pq-modal .pq-buyer{display:flex;gap:6px;align-items:center;margin:2px 0 10px;font-weight:600}
 .pq-modal summary{cursor:pointer;color:var(--muted);font-size:14px}
@@ -15519,7 +15522,11 @@ function pqOpenModal(){
       if(!row.nextElementSibling)pqAddLine(true);else row.nextElementSibling.querySelector('.pq-name').focus();
     }
   });
-  $('#pqLines').addEventListener('input',function(e){var row=e.target.closest('.pq-line');if(row&&!row.nextElementSibling&&e.target.value)pqAddLine(false);});
+  $('#pqLines').addEventListener('input',function(e){
+    var row=e.target.closest('.pq-line');if(!row)return;
+    if(e.target.classList.contains('pq-name'))row.classList.toggle('has-name',!!e.target.value.trim());
+    if(!row.nextElementSibling&&e.target.value)pqAddLine(false);
+  });
   $('#pqLines').addEventListener('click',function(e){var d=e.target.closest('.pq-del');if(!d)return;d.closest('.pq-line').remove();if(!$('#pqLines').children.length)pqAddLine(true);});
   setTimeout(function(){var f=$('#pqSupplier');if(f)f.focus();},200);
 }
