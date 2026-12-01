@@ -15229,9 +15229,19 @@ function irPoLoad(id){
     irRender();setTimeout(function(){var s=$('#invScan');if(s)s.focus();},0);
   });
 }
+/* Opens a PO by number. Only an open PO is accepted. */
+function irOpenPoById(id){
+  return apiFetch('/api/purchase-orders/'+encodeURIComponent(id),{headers:authHeaders()}).then(function(r){
+    if(r.status===404)throw new Error('ไม่พบ PO '+id);
+    return poJson(r);
+  }).then(function(po){
+    if(po.status!=='open')throw new Error('PO '+id+' ปิดแล้ว');
+    return irPoLoad(id);
+  });
+}
 function irPoFind(){
   var id=val('invPoSearch').trim();if(!id)return;
-  irPoLoad(id).catch(function(e){irBeep(false);toast('ไม่พบ PO',e.message,'err');});
+  irOpenPoById(id).catch(function(e){irBeep(false);toast('เปิด PO ไม่ได้',e.message,'err');});
 }
 function irRowFor(it){
   var i=irRows.findIndex(function(r){return r.itemId===it.id;});
@@ -15250,6 +15260,11 @@ function irScan(value){
   var low=v.toLowerCase();
   var po=irOpenPos.filter(function(p){return p.id.toLowerCase()===low;})[0];
   if(po&&(!irPo||irPo.id!==po.id)){irPoLoad(po.id).catch(function(){});return;}
+  var known=irRows.some(function(r){return r.itemId===v||r.code===v;})||poItemsCache.some(function(x){return x.id.toLowerCase()===low||(x.code&&x.code.toLowerCase()===low)||x.name.trim().toLowerCase()===low;})||!!S.boxes[v];
+  if(!po&&!known&&!irRows.some(function(r){return r.tags.indexOf(v)>=0;})){
+    irOpenPoById(v).catch(function(){irAsk(v);});
+    return;
+  }
   for(var k=0;k<irRows.length;k++){if(irRows[k].tags.indexOf(v)>=0){irBeep(false);toast('ยิงกล่องนี้ไปแล้ว',v,'err');return;}}
   var it=poItemsCache.filter(function(x){return (x.code&&x.code.toLowerCase()===low)||x.id.toLowerCase()===low||x.name.trim().toLowerCase()===low;})[0];
   if(it){irBump(irRowFor(it),'extra');return;}
@@ -15310,7 +15325,6 @@ function irRender(){
     $('#irChangePo').onclick=function(){irNoPo=false;irRender();};
   }else{bar.hidden=true;bar.innerHTML='';}
   var today=new Date().toISOString().slice(0,10);
-  $('#invPoSearch').parentNode.hidden=!irOpenPos.length;
   $('#irClear').hidden=!val('invScan');
   cards.hidden=!!irPo||irNoPo;
   cards.innerHTML=irOpenPos.slice().sort(function(a,b){return (b.poDate===today)-(a.poDate===today);}).slice(0,6).map(function(p){
@@ -15322,7 +15336,7 @@ function irRender(){
     var pct=onPo&&r.poQty?Math.min(100,Math.round(got*100/r.poQty)):0;
     return '<div class="inv-row'+cls+'" data-ir="'+i+'">'
       +'<div class="inv-thumb">📦</div>'
-      +'<div class="inv-cell"><b>'+esc(r.name)+'</b><small>รหัส: '+esc(r.code||r.itemId)+(onPo?'':' · ไม่อยู่ใน PO')+' · <input class="ir-per" type="number" min="1" value="'+r.perBox+'" data-ir-per="'+i+'" title="ชิ้นต่อกล่อง"> ชิ้น/กล่อง</small>'
+      +'<div class="inv-cell"><b>'+esc(r.name)+'</b><small>รหัส: '+esc(r.code||r.itemId)+(onPo?'':' · ไม่อยู่ใน PO')+'</small>'
       +(onPo?'<div class="ir-prog"><i style="width:'+pct+'%"></i></div>':'')+'</div>'
       +'<div class="inv-cell inv-hide-s"><small>จำนวนตาม PO</small><b>'+(onPo?r.poQty+' กล่อง':'—')+'</b></div>'
       +'<div class="inv-cell inv-hide-s"><small>รับแล้วก่อนหน้า</small><b>'+(onPo?r.poRecv+' กล่อง':'—')+'</b></div>'
@@ -15395,7 +15409,6 @@ function irRestoreDraft(){
   });
   $('#invRows').addEventListener('change',function(e){
     var per=e.target.closest('[data-ir-per]'),set=e.target.closest('[data-ir-set]');
-    if(per){var i=Number(per.getAttribute('data-ir-per'));irRows[i].perBox=Math.max(1,Math.floor(Number(per.value)||1));irRender();}
     if(set){var j=Number(set.getAttribute('data-ir-set')),r=irRows[j],want=Math.max(0,Math.floor(Number(set.value)||0));r.extra=Math.max(0,want-r.tags.length);irRender();}
   });
   $('#invConfirm').onclick=irConfirm;
