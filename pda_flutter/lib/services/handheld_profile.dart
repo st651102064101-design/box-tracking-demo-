@@ -40,66 +40,70 @@ class HandheldProfile {
         brand.toUpperCase().contains('ZEBRA');
     final release = androidRelease.trim();
     final liveAndroid = release.isEmpty ? '' : 'Android $release';
+    // The name comes from the device itself, so a new model shows up under
+    // the name it reports. Only the capability flags below come from a table.
+    final reported = model.trim();
+    final rawName = [manufacturer.trim(), reported]
+        .where((s) => s.isNotEmpty)
+        .join(' ');
+    final deviceName =
+        zebra ? ['Zebra', reported].where((s) => s.isNotEmpty).join(' ') : rawName;
 
     if (modelUpper.contains('MC3390') ||
         // Zebra reports the MC3390R as plain "MC33"; RFID is a sled on this model, so it
         // is not detected as built-in.
         (zebra && modelUpper.startsWith('MC33'))) {
-      return const HandheldProfile(
+      return HandheldProfile(
         id: 'mc3390r',
-        name: 'Zebra MC3300 Series (MC3390R)',
+        name: deviceName,
         androidVersion: 'Android 8.0 (Oreo)',
         note: 'เครื่องอ่าน RFID ในตัวเครื่อง',
         hasIntegratedRfid: true,
         usesZebraSdk: true,
         barcodeMethod: 'Zebra DataWedge SDK + เครื่องอ่าน UHF RFID',
-        presenceName: 'Zebra MC3390R',
+        presenceName: deviceName,
         modelKnown: true,
       );
     }
     if (modelUpper.contains('TC501')) {
       return HandheldProfile(
         id: 'tc501',
-        name: 'Zebra TC501',
+        name: deviceName,
         androidVersion: liveAndroid,
         note: 'เครื่องอ่าน UHF RFID และสแกนบาร์โค้ดในตัวเครื่อง',
         hasIntegratedRfid: true,
         usesZebraSdk: true,
         barcodeMethod: 'Zebra DataWedge SDK + เครื่องอ่าน UHF RFID ในตัว',
-        presenceName: 'Zebra TC501',
+        presenceName: deviceName,
         modelKnown: true,
       );
     }
     if (modelUpper.contains('TC52')) {
       return HandheldProfile(
         id: 'tc52',
-        name: 'Zebra TC52',
+        name: deviceName,
         androidVersion: liveAndroid,
         note: 'สแกนบาร์โค้ดในตัวเครื่อง · ไม่มี UHF RFID ในตัว',
         hasIntegratedRfid: false,
         usesZebraSdk: true,
         barcodeMethod: 'Zebra DataWedge SDK สำหรับปุ่มสแกนบาร์โค้ด',
-        presenceName: 'Zebra TC52',
+        presenceName: deviceName,
         modelKnown: true,
       );
     }
     if (zebra) {
-      final label = ['Zebra', model.trim()].where((s) => s.isNotEmpty).join(' ');
       return HandheldProfile(
         id: 'zebra',
-        name: label,
+        name: deviceName,
         androidVersion: liveAndroid,
         note: 'ไม่พบ UHF RFID ในตัวเครื่อง',
         hasIntegratedRfid: false,
         usesZebraSdk: true,
         barcodeMethod: 'Zebra DataWedge SDK สำหรับปุ่มสแกนบาร์โค้ด',
-        presenceName: 'Zebra Handheld',
+        presenceName: deviceName,
         modelKnown: modelUpper.isNotEmpty,
       );
     }
-    final rawName = [manufacturer.trim(), model.trim()]
-        .where((s) => s.isNotEmpty)
-        .join(' ');
     return HandheldProfile(
       id: 'generic',
       name: rawName.isEmpty ? 'อุปกรณ์นี้' : rawName,

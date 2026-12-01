@@ -10,6 +10,18 @@ void main() {
       androidRelease: '8.1.0',
     );
     expect(p.id, 'mc3390r');
-    expect(p.presenceName, 'Zebra MC3390R');
+    expect(p.presenceName, 'Zebra MC33');
+  });
+
+  test('the name comes from the device, so a new Zebra model shows its own', () {
+    final p = HandheldProfile.classify(
+      model: 'TC58',
+      manufacturer: 'Zebra Technologies',
+      brand: 'Zebra',
+      androidRelease: '11',
+    );
+    expect(p.presenceName, 'Zebra TC58');
+    expect(p.name, 'Zebra TC58');
+    expect(p.hasIntegratedRfid, isFalse);
   });
 }

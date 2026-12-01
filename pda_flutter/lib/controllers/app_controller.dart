@@ -669,9 +669,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  String get _devicePresenceName =>
-      HandheldProfile.capabilityFor(prefs.deviceModel)?.presenceName ??
-      'PDA Scanner';
+  String get _devicePresenceName => prefs.deviceName.isNotEmpty
+      ? prefs.deviceName
+      : HandheldProfile.capabilityFor(prefs.deviceModel)?.presenceName ??
+          'PDA Scanner';
 
   static const _heartbeatSeconds = 5;
 
@@ -2636,6 +2637,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _usesZebraSdk = profile.usesZebraSdk;
     _hasIntegratedRfid = profile.hasIntegratedRfid;
     prefs.deviceModel = profile.id;
+    if (profile.presenceName.isNotEmpty) prefs.deviceName = profile.presenceName;
     _commitHandheldCapability(wasRfid: wasRfid);
   }
 

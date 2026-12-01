@@ -234,7 +234,7 @@ void main() {
       expect(h.c.prefs.deviceModel, 'zebra');
       expect(h.c.hasIntegratedRfid, isFalse);
       expect(h.c.usesZebraSdk, isTrue);
-      expect(h.api.heartbeats.last['name'], 'Zebra Handheld');
+      expect(h.api.heartbeats.last['name'], 'Zebra TC21');
       expect(h.rfid.calls, isNot(contains('connect')));
       h.c.dispose();
     });
@@ -691,7 +691,7 @@ void main() {
     testWidgets('MC3390R setup enables integrated RFID', (tester) async {
       await expectProfile(tester,
           model: 'MC3390R',
-          title: 'Zebra MC3300 Series (MC3390R)',
+          title: 'Zebra MC3390R',
           hasRfid: true,
           savedId: 'mc3390r');
     });

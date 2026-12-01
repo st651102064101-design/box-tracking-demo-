@@ -30,6 +30,7 @@ class Prefs {
   static const _kDeviceGate = 'smarttrace_device_gate';
   static const _kDeviceConfigured = 'smarttrace_device_configured';
   static const _kDeviceModel = 'smarttrace_device_model';
+  static const _kDeviceName = 'smarttrace_device_name';
 
   static const _kStateCache = 'smarttrace_state_cache';
   static const _kOutbox = 'smarttrace_pda_outbox';
@@ -206,6 +207,11 @@ class Prefs {
 
   String get deviceModel => _p.getString(_kDeviceModel) ?? '';
   set deviceModel(String v) => _p.setString(_kDeviceModel, v);
+
+  /// The name this terminal reports to the server, taken from the device's
+  /// own model string (e.g. "Zebra TC52"). Empty until the device was read.
+  String get deviceName => _p.getString(_kDeviceName) ?? '';
+  set deviceName(String v) => _p.setString(_kDeviceName, v);
 
   /// Empty means "nothing picked yet" — the "ล่าสุด" shortcut stays hidden
   /// until a real คลัง/ประตู combination has been confirmed at least once.
