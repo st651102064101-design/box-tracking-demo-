@@ -143,5 +143,8 @@ describe('purchase orders from Excel', () => {
     expect(html).toContain("'/api/items/po/'+encodeURIComponent(id)+'/progress'");
     expect(html).toContain('function irConfirm(');
     expect(html).toContain('localStorage.setItem(IR_DRAFT');
+    expect(html).toContain('function irAsk(');
+    expect(html).toContain('function irUndo(');
+    expect(html).toContain("'AUTO-'+stamp");
   });
 });

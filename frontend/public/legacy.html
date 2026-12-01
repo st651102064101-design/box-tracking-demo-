@@ -3358,22 +3358,45 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 </style>
 <style id="inv-recv-css">
 #tab-receive [hidden]{display:none !important}
-#tab-receive .inv-recv{display:grid;gap:14px;max-width:960px;padding-bottom:120px}
+#tab-receive .inv-recv{display:grid;gap:14px;max-width:980px;padding-bottom:130px}
+#tab-receive .ir-steps{display:flex;align-items:center;gap:12px;font-weight:600;color:var(--muted)}
+#tab-receive .ir-step{display:flex;align-items:center;gap:8px}
+#tab-receive .ir-step i{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--surface2);border:1px solid var(--line)}
+#tab-receive .ir-step.on{color:var(--ink,inherit)}
+#tab-receive .ir-step.on i{background:var(--accent);color:#0b0b0c;border-color:transparent}
+#tab-receive .ir-line{flex:0 0 80px;height:2px;background:var(--line)}
 #tab-receive .inv-card{padding:18px}
 #tab-receive .inv-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-#tab-receive .inv-head b{flex:1;font-size:16px}
-#tab-receive .inv-ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#0b0b0c;font-weight:800;font-size:13px}
-#tab-receive .inv-search{display:flex;gap:8px;margin-bottom:10px}
-#tab-receive .inv-search input{flex:1;min-width:0;font-size:16px;padding:12px 14px}
-#tab-receive .inv-po-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 14%,var(--surface2));font-weight:600}
-#tab-receive .inv-row{display:grid;grid-template-columns:56px 1.6fr repeat(3,1fr) auto;gap:10px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;cursor:pointer}
-#tab-receive .inv-row.active{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
-#tab-receive .inv-thumb{width:56px;height:44px;border-radius:10px;background:var(--surface2);display:grid;place-items:center;font-size:18px}
+#tab-receive .inv-head b{flex:1;font-size:18px}
+#tab-receive .inv-search{display:flex;gap:8px;margin-bottom:8px}
+#tab-receive .inv-search input{flex:1;min-width:0;font-size:17px;padding:14px 16px}
+#tab-receive .ir-scan input{border-color:var(--accent)}
+#tab-receive .inv-po-bar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 16%,var(--surface2));font-weight:600}
+#tab-receive .inv-po-bar .ok{color:var(--accent)}
+#tab-receive .inv-po-bar small{color:var(--muted);font-weight:500}
+#tab-receive .ir-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:6px}
+#tab-receive .ir-card{text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface2);cursor:pointer;color:inherit;font:inherit}
+#tab-receive .ir-card b{display:block}
+#tab-receive .ir-card small{color:var(--muted)}
+#tab-receive .inv-row{display:grid;grid-template-columns:52px minmax(0,1.7fr) 1fr 1fr auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;margin:10px 0}
+#tab-receive .inv-row.done{border-color:var(--accent)}
+#tab-receive .inv-row.over{border-color:var(--neg,#ff5656)}
+#tab-receive .inv-thumb{width:52px;height:44px;border-radius:10px;background:var(--surface2);display:grid;place-items:center;font-size:20px}
 #tab-receive .inv-cell small{display:block;color:var(--muted);font-size:12px}
 #tab-receive .inv-cell b{font-size:17px;font-variant-numeric:tabular-nums}
+#tab-receive .ir-prog{height:6px;border-radius:99px;background:var(--line);margin-top:6px;overflow:hidden}
+#tab-receive .ir-prog i{display:block;height:100%;background:var(--warn,#ffbe44)}
+#tab-receive .inv-row.done .ir-prog i{background:var(--accent)}
+#tab-receive .inv-row.over .ir-prog i{background:var(--neg,#ff5656)}
+#tab-receive .ir-stepper{display:flex;align-items:center;gap:6px}
+#tab-receive .ir-stepper button{width:40px;height:40px;border-radius:10px;font-size:20px}
+#tab-receive .ir-stepper input{width:62px;text-align:center;font-size:18px;padding:8px}
+#tab-receive .ir-per{width:56px;padding:4px 6px;font-size:13px;margin-left:6px}
+#tab-receive .ir-add{width:100%;padding:12px;border:1px dashed var(--line);border-radius:14px;background:transparent;color:inherit;font:inherit;cursor:pointer}
 #tab-receive .inv-bar{position:sticky;bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:18px;background:var(--surface2);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.22)}
-#tab-receive .inv-sum{flex:1;min-width:180px;font-weight:600}
-@media (max-width:640px){#tab-receive .inv-row{grid-template-columns:44px 1fr 1fr;}#tab-receive .inv-row .inv-hide-s{display:none}}
+#tab-receive .inv-sum{flex:1;min-width:200px;font-weight:600}
+#tab-receive .inv-sum b{font-size:20px}
+@media (max-width:640px){#tab-receive .inv-row{grid-template-columns:44px 1fr auto}#tab-receive .inv-row .inv-hide-s{display:none}#tab-receive .ir-line{flex-basis:30px}}
 </style>
 <section class="tab" id="tab-receive">
   <div class="hero">
@@ -3382,22 +3405,24 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
     <p class="h-sub reveal d2">เลือกใบสั่งซื้อ (ถ้ามี) ตั้งค่ารับเข้า แล้วยิงกล่องทีละใบ — ยังไม่บันทึกจนกว่าจะกดยืนยัน</p>
   </div>
   <div id="invRecv" class="inv-recv" hidden>
+    <div class="ir-steps"><span class="ir-step on" id="irStep1"><i>1</i>เลือกใบสั่งซื้อ</span><span class="ir-line"></span><span class="ir-step" id="irStep2"><i>2</i>รับสินค้า</span></div>
     <div class="card inv-card">
-      <div class="inv-head"><span class="inv-ic">1</span><b>ใบสั่งซื้อ</b></div>
-      <div class="inv-search"><input id="invPoSearch" list="invPoList" placeholder="พิมพ์หรือสแกนเลขที่ PO" autocomplete="off"><datalist id="invPoList"></datalist><button type="button" class="btn accent" id="invPoFind">ค้นหา PO</button></div>
+      <div class="inv-head"><b>ใบสั่งซื้อ</b><button type="button" class="btn ghost sm" id="irNoPo">รับโดยไม่มี PO</button></div>
+      <div class="inv-search"><input id="invPoSearch" list="invPoList" placeholder="สแกนหรือพิมพ์เลขที่ PO" autocomplete="off"><datalist id="invPoList"></datalist><button type="button" class="btn accent" id="invPoFind">ค้นหา PO</button></div>
       <div id="invPoBar" class="inv-po-bar" hidden></div>
+      <div id="irPoCards" class="ir-cards"></div>
     </div>
-    <div class="card inv-card">
-      <div class="inv-head"><span class="inv-ic">2</span><b>รายการสินค้าที่รับ</b><span class="rcv-count" id="invCount">0 กล่อง</span></div>
-      <div class="inv-search"><input id="invScan" placeholder="สแกนบาร์โค้ดกล่อง แล้วกด Enter" autocomplete="off"><button type="button" class="btn" id="invScanAdd">เพิ่มกล่อง</button></div>
-      <div class="inv-search"><input id="invItemSearch" list="invItemList" placeholder="ค้นหาชื่อสินค้า หรือพิมพ์ชื่อใหม่" autocomplete="off"><datalist id="invItemList"></datalist><button type="button" class="btn" id="invItemAddBtn">+ เพิ่มสินค้า</button></div>
+    <div class="card inv-card" id="irItemsCard">
+      <div class="inv-head"><b>รายการสินค้าที่รับ</b><span class="rcv-count" id="invCount">0 กล่อง</span></div>
+      <div class="inv-search ir-scan"><input id="invScan" placeholder="ยิงบาร์โค้ดสินค้า/กล่อง หรือพิมพ์ชื่อ แล้วกด Enter" autocomplete="off" list="invItemList"><datalist id="invItemList"></datalist><button type="button" class="btn ghost" id="irClear" title="ล้าง">✕</button></div>
+      <div class="muted small" id="invHint">ยิงได้เลย ระบบจับคู่กับรายการให้เอง · ไม่มีบาร์โค้ด? พิมพ์ชื่อสินค้าแล้วกด Enter</div>
       <div id="invRows"></div>
-      <div class="muted small" id="invHint">เลือกสินค้าหนึ่งรายการ แล้วสแกนกล่องของรายการนั้น</div>
+      <button type="button" class="ir-add" id="invItemAddBtn">+ เพิ่มรายการสินค้า</button>
     </div>
     <div class="inv-bar">
       <div class="inv-sum" id="invSum"></div>
-      <button type="button" class="btn ghost" id="invDraft">บันทึกไว้ก่อน</button>
-      <button type="button" class="btn accent" id="invConfirm">ยืนยันรับสินค้าเข้า</button>
+      <button type="button" class="btn ghost" id="irUndo">↶ ย้อนการยิงล่าสุด</button>
+      <button type="button" class="btn accent" id="invConfirm">✓ ยืนยันรับสินค้าเข้า</button>
     </div>
   </div>
   <div class="rcv-steps">
@@ -15163,138 +15188,204 @@ $('#poList').addEventListener('click',function(e){var b=e.target.closest('[data-
 window.openNewPO=openNewPO;
 
 
-/* ── Inventory receive page: PO items, boxes per item, draft ── */
-var irRows=[],irActive=-1,irPo=null,IR_DRAFT='smarttrace_inv_receive_draft';
+/* ── Inventory receive page: scan-first. Open a PO with one tap or scan,
+   then every scan is matched to its line by itself. Draft saves itself. ── */
+var irRows=[],irActive=-1,irPo=null,irNoPo=false,irUndoStack=[],irOpenPos=[],IR_DRAFT='smarttrace_inv_receive_draft';
 function irShow(){
   var on=poInvMode(),p=$('#invRecv');if(!p)return;
   var st=document.querySelector('#tab-receive .rcv-steps'),ab=document.querySelector('#tab-receive .rcv-actionbar');
   if(st)st.hidden=on;if(ab)ab.hidden=on;p.hidden=!on;
-  if(on){irLoadLists();if(!irRows.length)irRestoreDraft();irRender();}
+  if(on){irLoadLists();if(!irRows.length&&!irPo)irRestoreDraft();irRender();}
 }
 function irLoadLists(){
   apiFetch('/api/purchase-orders?status=open',{headers:authHeaders()}).then(poJson).then(function(d){
-    $('#invPoList').innerHTML=(d.items||[]).map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.supplier||'')+'</option>';}).join('');
+    irOpenPos=d.items||[];
+    $('#invPoList').innerHTML=irOpenPos.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.supplier||'')+'</option>';}).join('');
+    irRender();
   }).catch(function(){});
   apiFetch('/api/items',{headers:authHeaders()}).then(poJson).then(function(d){
     poItemsCache=d.items||[];
     $('#invItemList').innerHTML=poItemsCache.map(function(it){return '<option value="'+esc(it.name)+'"></option>';}).join('');
   }).catch(function(){});
 }
+function irBeep(ok){
+  try{var C=window.AudioContext||window.webkitAudioContext;var a=new C(),o=a.createOscillator(),g=a.createGain();o.frequency.value=ok?880:220;g.gain.value=0.08;o.connect(g);g.connect(a.destination);o.start();setTimeout(function(){o.stop();a.close();},ok?90:260);}catch(e){}
+  try{if(navigator.vibrate)navigator.vibrate(ok?30:[70,50,70]);}catch(e){}
+}
+function irCount(r){return r.tags.length+r.extra;}
 function irPoLoad(id){
   return apiFetch('/api/items/po/'+encodeURIComponent(id)+'/progress',{headers:authHeaders()}).then(poJson).then(function(d){
-    irPo=d;
+    irPo=d;irNoPo=false;setv('invPoSearch','');
     d.lines.forEach(function(l){
       var r=irRows.filter(function(x){return x.itemId===l.itemId;})[0];
-      if(r){r.poQty=l.qty;r.poRecv=l.received;}
-      else irRows.push({itemId:l.itemId,name:l.name,unit:l.unit,poQty:l.qty,poRecv:l.received,perBox:1,tags:[]});
+      if(r){r.poQty=l.qty;r.poRecv=l.received;r.code=l.code||r.code;}
+      else irRows.push({itemId:l.itemId,name:l.name,unit:l.unit,code:l.code||'',poQty:l.qty,poRecv:l.received,perBox:1,tags:[],extra:0});
     });
-    irRender();
+    irRender();setTimeout(function(){var s=$('#invScan');if(s)s.focus();},0);
   });
 }
 function irPoFind(){
   var id=val('invPoSearch').trim();if(!id)return;
-  irPoLoad(id).catch(function(e){toast('ค้นหา PO ไม่สำเร็จ',e.message,'err');});
+  irPoLoad(id).catch(function(e){irBeep(false);toast('ไม่พบ PO',e.message,'err');});
+}
+function irRowFor(it){
+  var i=irRows.findIndex(function(r){return r.itemId===it.id;});
+  if(i<0){irRows.push({itemId:it.id,name:it.name,unit:it.unit||'',code:it.code||'',poQty:null,poRecv:null,perBox:1,tags:[],extra:0});i=irRows.length-1;}
+  return i;
+}
+function irBump(i,how,tag){
+  var r=irRows[i];
+  if(how==='tag')r.tags.push(tag);else r.extra++;
+  irUndoStack.push({i:i,how:how,tag:tag});irActive=i;irBeep(true);irRender();
+}
+/* One field takes everything: a PO number, an item barcode or code, a box
+   tag, or an item name typed by hand. */
+function irScan(value){
+  var v=(typeof value==='string'?value:val('invScan')).trim();setv('invScan','');if(!v)return;
+  var low=v.toLowerCase();
+  var po=irOpenPos.filter(function(p){return p.id.toLowerCase()===low;})[0];
+  if(po&&(!irPo||irPo.id!==po.id)){irPoLoad(po.id).catch(function(){});return;}
+  for(var k=0;k<irRows.length;k++){if(irRows[k].tags.indexOf(v)>=0){irBeep(false);toast('ยิงกล่องนี้ไปแล้ว',v,'err');return;}}
+  var it=poItemsCache.filter(function(x){return (x.code&&x.code.toLowerCase()===low)||x.id.toLowerCase()===low||x.name.trim().toLowerCase()===low;})[0];
+  if(it){irBump(irRowFor(it),'extra');return;}
+  if(S.boxes[v]){irBeep(false);toast('กล่องนี้มีในระบบแล้ว',v,'err');return;}
+  irAsk(v);
+}
+/* A barcode the system does not know: once, say what it is. */
+function irAsk(code){
+  irBeep(false);
+  var cands=irRows.map(function(r,i){return {i:i,name:r.name};});
+  openModal('<div class="mhead"><h3>บาร์โค้ดนี้คืออะไร</h3><button class="x" data-close>'+IC('close')+'</button></div>'
+    +'<div class="mbody"><div class="muted small" style="margin-bottom:10px;">'+esc(code)+'</div>'
+    +'<label class="small" style="display:flex;gap:8px;align-items:center;margin-bottom:10px;"><input type="checkbox" id="irAskCode"> เป็นบาร์โค้ดสินค้า (จำไว้ ครั้งหน้ายิงแล้วนับเอง)</label>'
+    +(cands.length?'<div style="display:grid;gap:8px;">'+cands.map(function(c){return '<button type="button" class="btn ghost" data-ir-pick="'+c.i+'" style="justify-content:flex-start;">'+esc(c.name)+'</button>';}).join('')+'</div>':'')
+    +'<div class="field" style="margin-top:12px;"><label>หรือสินค้าอื่น</label><input id="irAskName" list="invItemList" placeholder="พิมพ์ชื่อสินค้า" autocomplete="off"></div>'
+    +'</div><div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn accent" id="irAskOk">ใช้สินค้านี้</button></div>');
+  var done=function(i){
+    var asCode=$('#irAskCode').checked;closeModal();
+    if(!asCode){irBump(i,'tag',code);return;}
+    var r=irRows[i];
+    apiFetch('/api/items/'+encodeURIComponent(r.itemId),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({code:code})})
+      .then(poJson).then(function(it){r.code=code;poItemsCache=poItemsCache.map(function(x){return x.id===it.id?it:x;});irBump(i,'extra');})
+      .catch(function(e){toast('บันทึกบาร์โค้ดไม่ได้',e.message,'err');});
+  };
+  document.querySelectorAll('[data-ir-pick]').forEach(function(b){b.onclick=function(){done(Number(b.getAttribute('data-ir-pick')));};});
+  $('#irAskOk').onclick=function(){
+    var name=val('irAskName').trim();if(!name){toast('เลือกหรือพิมพ์ชื่อสินค้า',null,'err');return;}
+    irItemByName(name).then(function(it){done(irRowFor(it));}).catch(function(e){toast('ไม่สำเร็จ',e.message,'err');});
+  };
+}
+function irItemByName(name){
+  var key=name.trim().toLowerCase();
+  var found=poItemsCache.filter(function(it){return it.name.trim().toLowerCase()===key;})[0];
+  return found?Promise.resolve(found):apiFetch('/api/items',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({name:name.trim(),category:''})}).then(poJson).then(function(it){poItemsCache.push(it);return it;});
 }
 function irAddItem(){
-  var name=val('invItemSearch').trim();if(!name){toast('พิมพ์ชื่อสินค้าก่อน',null,'err');return;}
-  var key=name.toLowerCase();
-  var found=poItemsCache.filter(function(it){return it.name.trim().toLowerCase()===key;})[0];
-  var ready=found?Promise.resolve(found):apiFetch('/api/items',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({name:name,category:''})}).then(poJson).then(function(it){poItemsCache.push(it);return it;});
-  ready.then(function(it){
-    var i=irRows.findIndex(function(r){return r.itemId===it.id;});
-    if(i<0){irRows.push({itemId:it.id,name:it.name,unit:it.unit||'',poQty:null,poRecv:null,perBox:1,tags:[]});i=irRows.length-1;}
-    irActive=i;setv('invItemSearch','');irRender();$('#invScan').focus();
-  }).catch(function(e){toast('เพิ่มสินค้าไม่สำเร็จ',e.message,'err');});
+  var name=window.prompt('ชื่อสินค้าที่จะเพิ่ม');if(!name||!name.trim())return;
+  irItemByName(name).then(function(it){irActive=irRowFor(it);irRender();}).catch(function(e){toast('เพิ่มสินค้าไม่สำเร็จ',e.message,'err');});
 }
-function irTagRow(tag){for(var i=0;i<irRows.length;i++){if(irRows[i].tags.indexOf(tag)>=0)return i;}return -1;}
-function irScan(value){
-  var tag=(typeof value==='string'?value:val('invScan')).trim();setv('invScan','');if(!tag)return;
-  if(irActive<0){toast('เลือกสินค้าก่อนสแกนกล่อง',null,'err');return;}
-  if(irTagRow(tag)>=0){toast('กล่องนี้อยู่ในรายการแล้ว',tag,'err');return;}
-  if(S.boxes[tag]){toast('กล่องนี้มีในระบบแล้ว',tag,'err');return;}
-  irRows[irActive].tags.push(tag);irRender();$('#invScan').focus();
+function irUndo(){
+  var u=irUndoStack.pop();if(!u){toast('ไม่มีการยิงให้ย้อน',null,'err');return;}
+  var r=irRows[u.i];if(!r)return;
+  if(u.how==='tag'){var k=r.tags.lastIndexOf(u.tag);if(k>=0)r.tags.splice(k,1);}else if(r.extra>0)r.extra--;
+  irRender();
 }
 function irRender(){
-  var bar=$('#invPoBar');
-  if(irPo){bar.hidden=false;bar.innerHTML='<span>'+esc(irPo.id)+'</span><span>'+esc(irPo.supplier||'-')+'</span><span class="muted">'+esc(irPo.poDate||'')+'</span>';}
-  else{bar.hidden=true;bar.innerHTML='';}
-  $('#invRows').innerHTML=irRows.length?irRows.map(function(r,i){
-    var onPo=r.poQty!=null;
-    return '<div class="inv-row'+(i===irActive?' active':'')+'" data-ir="'+i+'">'
-      +'<div class="inv-thumb">▢</div>'
-      +'<div class="inv-cell"><b>'+esc(r.name)+'</b><small>'+esc(r.itemId)+(onPo?'':' · ไม่อยู่ใน PO')+'</small></div>'
-      +'<div class="inv-cell inv-hide-s"><small>จำนวนตาม PO</small><b>'+(onPo?r.poQty:'—')+'</b></div>'
-      +'<div class="inv-cell inv-hide-s"><small>รับแล้วก่อนหน้า</small><b>'+(onPo?r.poRecv:'—')+'</b></div>'
-      +'<div class="inv-cell"><small>รับครั้งนี้ (กล่อง)</small><b>'+r.tags.length+'</b></div>'
-      +'<div class="inv-cell"><small>ต่อกล่อง</small><input type="number" min="1" value="'+r.perBox+'" data-ir-per="'+i+'" style="width:72px;"></div>'
-      +'<button type="button" class="btn ghost sm" data-ir-del="'+i+'">ลบ</button></div>';
-  }).join(''):'<div class="muted small">ยังไม่มีสินค้า — ค้นหา PO หรือเพิ่มสินค้า</div>';
-  var total=irRows.reduce(function(n,r){return n+r.tags.length;},0);
+  var bar=$('#invPoBar'),cards=$('#irPoCards');
+  $('#irStep1').classList.toggle('on',!irPo&&!irNoPo);$('#irStep2').classList.toggle('on',!!irPo||irNoPo);
+  if(irPo){
+    bar.hidden=false;
+    bar.innerHTML='<span class="ok">✓</span><span>'+esc(irPo.id)+'</span><span>'+esc(irPo.supplier||'-')+'</span>'
+      +'<small>'+esc((irPo.poDate||'')+(irPo.poTime?' '+irPo.poTime:''))+'</small>'
+      +(irPo.requestedBy?'<small>ผู้สั่งซื้อ: '+esc(irPo.requestedBy)+'</small>':'')
+      +'<button type="button" class="btn ghost sm" id="irChangePo" style="margin-left:auto;">เปลี่ยน PO</button>';
+    $('#irChangePo').onclick=function(){irPo=null;irRows=irRows.filter(function(r){return irCount(r)>0;});irRows.forEach(function(r){r.poQty=null;r.poRecv=null;});irRender();};
+  }else if(irNoPo){
+    bar.hidden=false;bar.innerHTML='<span>รับโดยไม่มี PO</span><button type="button" class="btn ghost sm" id="irChangePo" style="margin-left:auto;">เลือก PO</button>';
+    $('#irChangePo').onclick=function(){irNoPo=false;irRender();};
+  }else{bar.hidden=true;bar.innerHTML='';}
+  var today=new Date().toISOString().slice(0,10);
+  cards.hidden=!!irPo||irNoPo;
+  cards.innerHTML=irOpenPos.slice().sort(function(a,b){return (b.poDate===today)-(a.poDate===today);}).slice(0,6).map(function(p){
+    return '<button type="button" class="ir-card" data-ir-po="'+esc(p.id)+'"><b>'+esc(p.id)+'</b><small>'+esc(p.supplier||'-')+' · '+esc(p.poDate||'')+(p.poDate===today?' · วันนี้':'')+'</small></button>';
+  }).join('')||'<div class="muted small">ไม่มี PO ที่เปิดอยู่ — สแกนเลข PO หรือรับโดยไม่มี PO</div>';
+  $('#invRows').innerHTML=irRows.map(function(r,i){
+    var now=irCount(r),onPo=r.poQty!=null,got=(r.poRecv||0)+now;
+    var cls=onPo?(got>r.poQty?' over':(got>=r.poQty?' done':'')):'';
+    var pct=onPo&&r.poQty?Math.min(100,Math.round(got*100/r.poQty)):0;
+    return '<div class="inv-row'+cls+'" data-ir="'+i+'">'
+      +'<div class="inv-thumb">📦</div>'
+      +'<div class="inv-cell"><b>'+esc(r.name)+'</b><small>รหัส: '+esc(r.code||r.itemId)+(onPo?'':' · ไม่อยู่ใน PO')+' · <input class="ir-per" type="number" min="1" value="'+r.perBox+'" data-ir-per="'+i+'" title="ชิ้นต่อกล่อง"> ชิ้น/กล่อง</small>'
+      +(onPo?'<div class="ir-prog"><i style="width:'+pct+'%"></i></div>':'')+'</div>'
+      +'<div class="inv-cell inv-hide-s"><small>จำนวนตาม PO</small><b>'+(onPo?r.poQty+' กล่อง':'—')+'</b></div>'
+      +'<div class="inv-cell inv-hide-s"><small>รับแล้วก่อนหน้า</small><b>'+(onPo?r.poRecv+' กล่อง':'—')+'</b></div>'
+      +'<div class="ir-stepper"><button type="button" class="btn ghost" data-ir-minus="'+i+'">−</button><input type="number" min="0" value="'+now+'" data-ir-set="'+i+'"><button type="button" class="btn accent" data-ir-plus="'+i+'">+</button></div>'
+      +'</div>';
+  }).join('');
+  var total=irRows.reduce(function(n,r){return n+irCount(r);},0);
   $('#invCount').textContent=total+' กล่อง';
-  $('#invSum').innerHTML='รับครั้งนี้ <b>'+total+' กล่อง</b> · <b>'+irRows.filter(function(r){return r.tags.length;}).length+' รายการ</b>';
+  $('#invSum').innerHTML='รับครั้งนี้ <b>'+total+' กล่อง</b> &nbsp;·&nbsp; รวม <b>'+irRows.filter(function(r){return irCount(r)>0;}).length+' รายการ</b>';
   $('#invConfirm').disabled=!total;
-  $('#invHint').textContent=irActive>=0?('กำลังรับ: '+irRows[irActive].name+' — สแกนกล่องของรายการนี้'):'เลือกสินค้าหนึ่งรายการ แล้วสแกนกล่องของรายการนั้น';
+  irPersist();
 }
-/* Each received batch goes to the server, then each new box gets its item.
-   A batch that went through is cleared, so a retry does not send it twice. */
+/* Each item goes to the server as one batch; boxes without a tag get one
+   made up (AUTO-…) so they can be counted and labelled later. A batch that
+   went through is cleared, so a retry never sends it twice. */
 function irConfirm(){
-  var batches=irRows.filter(function(r){return r.tags.length;});if(!batches.length)return;
+  var batches=irRows.filter(function(r){return irCount(r)>0;});if(!batches.length)return;
+  var warn=irRows.filter(function(r){return r.poQty!=null;}).map(function(r){var got=(r.poRecv||0)+irCount(r);return got<r.poQty?r.name+' ยังขาด '+(r.poQty-got):(got>r.poQty?r.name+' เกิน '+(got-r.poQty):'');}).filter(Boolean);
+  if(warn.length&&!window.confirm('ยอดไม่ตรง PO:\n'+warn.join('\n')+'\n\nยืนยันรับต่อไหม')) return;
   var gate=Number(val('rcvGate')),boxType=val('rcvType');
-  if(!boxType){toast('เลือกประเภทกล่องก่อน',null,'err');return;}
+  if(!boxType){toast('ยังไม่ได้ตั้งประเภทกล่อง',null,'err');return;}
   var btn=$('#invConfirm');btn.disabled=true;
-  var poId=irPo?irPo.id:undefined;
-  var hdr={'Content-Type':'application/json'};
+  var poId=irPo?irPo.id:undefined,hdr={'Content-Type':'application/json'},stamp=Date.now().toString(36).toUpperCase(),n=0;
   batches.reduce(function(chain,r){return chain.then(function(){
-    var newTags=r.tags.slice();
-    return apiFetch('/api/gate/receive',{method:'POST',headers:Object.assign({},hdr,authHeaders()),body:JSON.stringify({tags:r.tags.slice(),gate:gate,boxType:boxType,poId:poId,recorder:USER,platform:'web'})})
+    var tags=r.tags.slice();for(var k=0;k<r.extra;k++)tags.push('AUTO-'+stamp+'-'+(++n));
+    return apiFetch('/api/gate/receive',{method:'POST',headers:Object.assign({},hdr,authHeaders()),body:JSON.stringify({tags:tags,gate:gate,boxType:boxType,poId:poId,recorder:USER,platform:'web'})})
       .then(poJson).then(function(){
-        return newTags.reduce(function(c2,t){return c2.then(function(){
+        return tags.reduce(function(c2,t){return c2.then(function(){
           return apiFetch('/api/items/boxes/'+encodeURIComponent(t),{method:'PUT',headers:Object.assign({},hdr,authHeaders()),body:JSON.stringify({items:[{itemId:r.itemId,qty:r.perBox}]})}).then(poJson);
         });},Promise.resolve());
-      }).then(function(){r.tags=[];});
+      }).then(function(){r.tags=[];r.extra=0;});
   });},Promise.resolve()).then(function(){
-    irRows=irRows.filter(function(r){return r.tags.length||r.poQty!=null;});
-    irActive=-1;
+    irUndoStack=[];irActive=-1;irRows=irRows.filter(function(r){return r.poQty!=null;});
     if(irPo)return irPoLoad(irPo.id);
   }).then(function(){
-    toast('รับสินค้าเข้าแล้ว','','ok');irClearDraft();
-    if(typeof syncNow==='function')syncNow();
-    irRender();
-  }).catch(function(e){
-    toast('รับไม่สำเร็จบางรายการ',e.message,'err');irRender();
-  }).then(function(){btn.disabled=false;});
+    irBeep(true);toast('รับสินค้าเข้าแล้ว','','ok');irClearDraft();
+    if(typeof syncNow==='function')syncNow();irRender();
+  }).catch(function(e){irBeep(false);toast('รับไม่สำเร็จบางรายการ',e.message,'err');irRender();})
+    .then(function(){btn.disabled=false;});
 }
-function irSaveDraft(){
-  try{localStorage.setItem(IR_DRAFT,JSON.stringify({po:irPo?irPo.id:null,rows:irRows}));toast('บันทึกไว้ก่อนแล้ว','กลับมารับต่อได้','ok');}catch(e){toast('บันทึกไว้ก่อนไม่ได้',null,'err');}
-}
+function irPersist(){try{localStorage.setItem(IR_DRAFT,JSON.stringify({po:irPo?irPo.id:null,noPo:irNoPo,rows:irRows}));}catch(e){}}
 function irClearDraft(){try{localStorage.removeItem(IR_DRAFT);}catch(e){}}
 function irRestoreDraft(){
   try{
     var raw=localStorage.getItem(IR_DRAFT);if(!raw)return;
-    var d=JSON.parse(raw);irRows=d.rows||[];
+    var d=JSON.parse(raw);irRows=(d.rows||[]).map(function(r){r.extra=r.extra||0;r.tags=r.tags||[];return r;});irNoPo=!!d.noPo;
     if(d.po)irPoLoad(d.po).catch(function(){irRender();});
-    toast('กู้รายการที่บันทึกไว้',String(irRows.length)+' รายการ','ok');
   }catch(e){}
 }
 (function(){
   var p=$('#invRecv');if(!p)return;
   $('#invPoFind').onclick=irPoFind;
   $('#invPoSearch').addEventListener('keydown',function(e){if(e.key==='Enter')irPoFind();});
-  $('#invItemAddBtn').onclick=irAddItem;
-  $('#invItemSearch').addEventListener('keydown',function(e){if(e.key==='Enter')irAddItem();});
-  $('#invScanAdd').onclick=function(){irScan();};
+  $('#irNoPo').onclick=function(){irNoPo=true;irPo=null;irRender();$('#invScan').focus();};
+  $('#irPoCards').addEventListener('click',function(e){var c=e.target.closest('[data-ir-po]');if(c)irPoLoad(c.getAttribute('data-ir-po')).catch(function(err){toast('เปิด PO ไม่ได้',err.message,'err');});});
   $('#invScan').addEventListener('keydown',function(e){if(e.key==='Enter')irScan();});
   autoScanBind($('#invScan'),irScan);
+  $('#irClear').onclick=function(){setv('invScan','');$('#invScan').focus();};
+  $('#invItemAddBtn').onclick=irAddItem;
+  $('#irUndo').onclick=irUndo;
   $('#invRows').addEventListener('click',function(e){
-    var del=e.target.closest('[data-ir-del]');
-    if(del){var i=Number(del.getAttribute('data-ir-del'));irRows.splice(i,1);if(irActive>=irRows.length)irActive=-1;irRender();return;}
-    var row=e.target.closest('[data-ir]');if(row&&!e.target.closest('input')){irActive=Number(row.getAttribute('data-ir'));irRender();}
+    var m=e.target.closest('[data-ir-minus]'),pl=e.target.closest('[data-ir-plus]');
+    if(pl){irBump(Number(pl.getAttribute('data-ir-plus')),'extra');return;}
+    if(m){var r=irRows[Number(m.getAttribute('data-ir-minus'))];if(r.extra>0)r.extra--;else if(r.tags.length)r.tags.pop();irRender();}
   });
   $('#invRows').addEventListener('change',function(e){
-    var inp=e.target.closest('[data-ir-per]');
-    if(inp){var i=Number(inp.getAttribute('data-ir-per'));irRows[i].perBox=Math.max(1,Math.floor(Number(inp.value)||1));irRender();}
+    var per=e.target.closest('[data-ir-per]'),set=e.target.closest('[data-ir-set]');
+    if(per){var i=Number(per.getAttribute('data-ir-per'));irRows[i].perBox=Math.max(1,Math.floor(Number(per.value)||1));irRender();}
+    if(set){var j=Number(set.getAttribute('data-ir-set')),r=irRows[j],want=Math.max(0,Math.floor(Number(set.value)||0));r.extra=Math.max(0,want-r.tags.length);irRender();}
   });
-  $('#invDraft').onclick=irSaveDraft;
   $('#invConfirm').onclick=irConfirm;
 })();
 

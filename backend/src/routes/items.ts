@@ -252,17 +252,20 @@ itemsRouter.get(
       : [];
     const received = new Map<string, number>();
     for (const h of held) received.set(h.itemId, (received.get(h.itemId) ?? 0) + h.qty);
-    const names = new Map((await db.select({ id: items.id, name: items.name, unit: items.unit }).from(items)).map((i) => [i.id, i]));
+    const names = new Map((await db.select({ id: items.id, name: items.name, unit: items.unit, code: items.code }).from(items)).map((i) => [i.id, i]));
     res.json({
       id: po.id,
       supplier: po.supplier,
       poDate: po.poDate,
+      poTime: po.poTime,
+      requestedBy: po.requestedBy,
       lines: lines.map((l) => {
         const got = received.get(l.itemId!) ?? 0;
         return {
           itemId: l.itemId,
           name: names.get(l.itemId!)?.name ?? l.itemId,
           unit: names.get(l.itemId!)?.unit ?? '',
+          code: names.get(l.itemId!)?.code ?? null,
           qty: l.qty,
           received: got,
           remaining: Math.max(0, l.qty - got),

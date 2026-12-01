@@ -159,7 +159,7 @@ describe('what a PO still needs, by item', () => {
     const res = await api().get('/api/items/po/PO-ITM-1/progress').set(auth(ctx.token));
     expect(res.status).toBe(200);
     expect(res.body.lines).toEqual([
-      { itemId: 'ITM-0002', name: 'น้ำดื่ม', unit: '', qty: 10, received: 4, remaining: 6 },
+      { itemId: 'ITM-0002', name: 'น้ำดื่ม', unit: '', code: null, qty: 10, received: 4, remaining: 6 },
     ]);
   });
 });
