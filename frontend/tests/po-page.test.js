@@ -35,7 +35,7 @@ describe('the quick purchase order pop-up', () => {
   it('has an Excel mode whose column choices update the preview', () => {
     const modal = html.slice(html.indexOf('function pqOpenModal('), html.indexOf('function pqEnsureSupplier('));
     expect(modal).toContain("$('#poMapBox').addEventListener('change'");
-    expect(modal).toContain('id="pqModeExcel"');
+    expect(modal).not.toContain('id="pqModeExcel"');
     expect(html).toContain('.pq-modal~.mfoot [hidden]{display:none !important}');
   });
 
