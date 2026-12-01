@@ -10,14 +10,20 @@ import 'app_controller_test.dart' show FakeApi, makeController;
 
 class CountApi extends FakeApi {
   final scans = <List<String>>[];
+  final counted = <String>[];
   Map<String, dynamic> session() => {
         'id': 'CC-TEST',
         'zone': '',
         'expected': ['CRT-01'],
-        'counted': [],
+        'counted': List.of(counted),
         'missing': ['CRT-01'],
         'unexpected': [],
-        'summary': {'expected': 1, 'counted': 0, 'missing': 1, 'unexpected': 0},
+        'summary': {
+          'expected': 1,
+          'counted': counted.length,
+          'missing': 1,
+          'unexpected': 0
+        },
       };
   @override
   Future<Map<String, dynamic>> openCycleCount(
@@ -27,11 +33,15 @@ class CountApi extends FakeApi {
   Future<Map<String, dynamic>> cycleCountScan(
       String id, List<String> tags) async {
     scans.add(List.of(tags));
+    counted.addAll(tags);
     return session();
   }
 
   @override
-  Future<Map<String, dynamic>> closeCycleCount(String id) async => session();
+  Future<Map<String, dynamic>> closeCycleCount(String id) async {
+    counted.clear();
+    return session();
+  }
 }
 
 void main() {
@@ -116,6 +126,39 @@ void main() {
       ['CRT-02'],
       ['CRT-02']
     ]);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    c.dispose();
+  });
+
+  testWidgets('a fresh round after closing has no close button until scanned',
+      (tester) async {
+    tester.view.physicalSize = const Size(480, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = CountApi();
+    final c = await makeController(api);
+    c.debugHasIntegratedRfid = true;
+    c.goCycleCount();
+    c.setScanInputMode(ScanInputMode.rfid);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppController>.value(value: c),
+        ChangeNotifierProvider<LocaleController>.value(
+            value: LocaleController(c.prefs)),
+      ],
+      child: const MaterialApp(home: Scaffold(body: CycleCountScreen())),
+    ));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('ปิดรอบและบันทึกผล'), findsNothing,
+        reason: 'nothing counted yet');
+
+    c.debugReaderTag('CRT-02');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('ปิดรอบและบันทึกผล'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));

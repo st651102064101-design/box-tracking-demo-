@@ -474,6 +474,9 @@ class _CycleCountScreenState extends State<CycleCountScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
+                    // A round with nothing counted yet has nothing to record,
+                    // so the close button waits for the first find.
+                    if (counted.isNotEmpty || _summary('counted') > 0)
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
