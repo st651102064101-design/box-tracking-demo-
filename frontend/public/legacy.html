@@ -3556,6 +3556,25 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
   .import-row-dup td{background:color-mix(in srgb,var(--warn) 8%,var(--surface));}
   .import-row-dup .import-status-cell{color:var(--warn);font-weight:600;font-size:12px;}
   </style>
+  <!-- Inventory only: the item list and the custom fields customers add. -->
+  <div class="card" id="invItemsCard" hidden style="padding:20px;margin:14px 0;">
+    <div class="rcv-step-hd"><span class="rcv-num">ร</span><div><b>รายการสินค้า</b><small>รายการที่กล่องถือ และฟิลด์ที่คุณกำหนดเอง (ใช้เฉพาะระบบ Inventory)</small></div><span class="rcv-count" id="invItemsCount">0 รายการ</span></div>
+    <div class="grid g2" style="gap:8px;">
+      <div class="field"><label>ชื่อรายการ *</label><input id="invItemName" autocomplete="off" placeholder="เช่น ยาพารา"></div>
+      <div class="field"><label>ประเภท</label><input id="invItemCat" autocomplete="off" placeholder="เช่น ยา"></div>
+      <div class="field"><label>หน่วย</label><input id="invItemUnit" autocomplete="off" placeholder="เช่น แผง"></div>
+      <div class="field"><label>รหัส / บาร์โค้ด (ถ้ามี)</label><input id="invItemCode" autocomplete="off"></div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:8px;"><button type="button" class="btn accent sm" id="invItemAdd">+ เพิ่มรายการ</button></div>
+    <div id="invItemsList" style="margin-top:12px;"></div>
+    <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px;">
+      <b>ฟิลด์ที่กำหนดเองของรายการ</b>
+      <small class="muted" style="display:block;margin-bottom:8px;">เช่น วันหมดอายุ, ล็อต, ซัพพลายเออร์ — คีย์ใช้อักษรอังกฤษเล็กและ _ เท่านั้น</small>
+      <div id="invFieldRows"></div>
+      <div class="row" style="gap:8px;margin-top:8px;"><button type="button" class="btn ghost sm" id="invFieldAddRow">+ เพิ่มฟิลด์</button><button type="button" class="btn accent sm" id="invFieldsSave">บันทึกฟิลด์</button></div>
+      <div id="invFieldsMsg" style="margin-top:8px;"></div>
+    </div>
+  </div>
   <div class="hero">
     <div class="eyebrow reveal">ข้อมูลหลัก</div>
     <h1 class="h-title reveal d1">ตั้งค่า</h1>
@@ -17732,7 +17751,55 @@ function setEmpAccessFilter(key){
 }
 window.setEmpAccessFilter=setEmpAccessFilter;
 
+
+/* ── Inventory item list and custom fields (Inventory only) ── */
+var invFieldDefs=[];
+function invItemsRender(){
+  var card=$('#invItemsCard');if(!card)return;
+  card.hidden=!poInvMode();
+  if(!poInvMode())return;
+  apiFetch('/api/items',{headers:authHeaders()}).then(poJson).then(function(d){
+    poItemsCache=d.items||[];
+    $('#invItemsCount').textContent=poItemsCache.length+' รายการ';
+    $('#invItemsList').innerHTML=poItemsCache.length?('<div class="twrap"><table><thead><tr><th>ชื่อ</th><th>ประเภท</th><th>หน่วย</th><th>รหัส</th><th>สถานะ</th><th></th></tr></thead><tbody>'
+      +poItemsCache.map(function(it){return '<tr><td>'+esc(it.name)+'</td><td>'+esc(it.category||'-')+'</td><td>'+esc(it.unit||'-')+'</td><td>'+esc(it.code||'-')+'</td><td>'+(it.active?'ใช้งาน':'ปิด')+'</td><td><button type="button" class="btn ghost sm" data-inv-toggle="'+esc(it.id)+'" data-on="'+(it.active?'0':'1')+'">'+(it.active?'ปิด':'เปิด')+'</button></td></tr>';}).join('')
+      +'</tbody></table></div>'):'<div class="muted small">ยังไม่มีรายการ</div>';
+  }).catch(function(){});
+  apiFetch('/api/items/fields',{headers:authHeaders()}).then(poJson).then(function(d){
+    invFieldDefs=d.fields||[];invFieldRowsRender(invFieldDefs);
+  }).catch(function(){});
+}
+function invFieldRowHtml(f){return '<div class="row inv-field-row" style="gap:8px;margin-bottom:6px;"><input class="inv-f-key" placeholder="คีย์ เช่น expiry_date" value="'+esc(f.key||'')+'" style="flex:1;"><input class="inv-f-label" placeholder="ชื่อที่แสดง" value="'+esc(f.label||'')+'" style="flex:1;"><select class="inv-f-kind" style="flex:0 0 110px;"><option value="text"'+(f.kind==="text"?" selected":"")+'>ข้อความ</option><option value="number"'+(f.kind==="number"?" selected":"")+'>ตัวเลข</option><option value="date"'+(f.kind==="date"?" selected":"")+'>วันที่</option></select><button type="button" class="btn ghost sm" data-inv-del-row>ลบ</button></div>';}
+function invFieldRowsRender(list){$('#invFieldRows').innerHTML=list.map(invFieldRowHtml).join('');}
+function invItemAdd(){
+  var name=val('invItemName').trim();if(!name){toast('กรอกชื่อรายการ',null,'err');return;}
+  apiFetch('/api/items',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({name:name,category:val('invItemCat').trim(),unit:val('invItemUnit').trim(),code:val('invItemCode').trim()||null})})
+    .then(poJson).then(function(){setv('invItemName','');setv('invItemCat','');setv('invItemUnit','');setv('invItemCode','');toast('เพิ่มรายการแล้ว',name,'ok');invItemsRender();})
+    .catch(function(e){toast('เพิ่มไม่สำเร็จ',e.message,'err');});
+}
+function invItemToggle(id,on){
+  apiFetch('/api/items/'+encodeURIComponent(id),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({active:on})})
+    .then(poJson).then(function(){invItemsRender();}).catch(function(e){toast('ไม่สำเร็จ',e.message,'err');});
+}
+function invFieldsSave(){
+  var fields=[].map.call(document.querySelectorAll('#invFieldRows .inv-field-row'),function(r){return {key:r.querySelector('.inv-f-key').value.trim(),label:r.querySelector('.inv-f-label').value.trim(),kind:r.querySelector('.inv-f-kind').value};}).filter(function(f){return f.key||f.label;});
+  apiFetch('/api/items/fields',{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({fields:fields})})
+    .then(poJson).then(function(d){invFieldDefs=d.fields||[];invFieldRowsRender(invFieldDefs);$('#invFieldsMsg').innerHTML='<div class="banner ok">บันทึกฟิลด์แล้ว</div>';})
+    .catch(function(e){$('#invFieldsMsg').innerHTML='<div class="banner bad">'+esc(e.message)+'</div>';});
+}
+(function(){
+  var c=$('#invItemsCard');if(!c)return;
+  c.addEventListener('click',function(e){
+    var t=e.target.closest('[data-inv-toggle]');if(t){invItemToggle(t.getAttribute('data-inv-toggle'),t.getAttribute('data-on')==='1');return;}
+    var d=e.target.closest('[data-inv-del-row]');if(d){d.closest('.inv-field-row').remove();return;}
+  });
+  $('#invItemAdd').onclick=invItemAdd;
+  $('#invFieldAddRow').onclick=function(){$('#invFieldRows').insertAdjacentHTML('beforeend',invFieldRowHtml({}));};
+  $('#invFieldsSave').onclick=invFieldsSave;
+})();
+
 function renderSetup(){
+  invItemsRender();
   refreshStabBadges();
   // enforce box reg mode UI state (wrap visibility + button active)
   if(typeof setBoxRegMode==='function')setBoxRegMode(typeof boxRegMode!=='undefined'?boxRegMode:'single');

@@ -130,4 +130,11 @@ describe('purchase orders from Excel', () => {
     expect(html).toContain("'/api/items/boxes/'");
     expect(html).toContain("var newTags=rcvCodes.filter(");
   });
+
+  it('master data has the item list and custom fields, hidden outside Inventory', () => {
+    expect(html).toContain('id="invItemsCard" hidden');
+    expect(html).toContain('function invItemsRender(');
+    expect(html).toContain("apiFetch('/api/items/fields',{method:'PUT'");
+    expect(html).toContain("card.hidden=!poInvMode();");
+  });
 });
