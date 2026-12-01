@@ -3333,33 +3333,58 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 
 </section>
 
+<style id="rcv-ux-css">
+#tab-receive .rcv-steps{display:grid;gap:14px;max-width:880px}
+#tab-receive .rcv-step{padding:20px}
+#tab-receive .rcv-step-hd{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+#tab-receive .rcv-step-hd>div{flex:1;min-width:0}
+#tab-receive .rcv-step-hd b{display:block;font-size:16px}
+#tab-receive .rcv-step-hd small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+#tab-receive .rcv-num{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--accent);color:#0b0b0c;font-weight:800}
+#tab-receive .rcv-count{flex:none;padding:6px 12px;border-radius:999px;background:var(--surface2);font-weight:700;font-variant-numeric:tabular-nums}
+#tab-receive .rcv-big-input{font-size:20px;padding:14px 16px;height:auto}
+#tab-receive .rcv-scan-row{display:flex;gap:8px}
+#tab-receive .rcv-scan-row>input{flex:1;min-width:0}
+#tab-receive .rcv-actionbar{position:sticky;bottom:12px;margin-top:14px;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:18px;background:var(--surface2);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.22);max-width:880px;flex-wrap:wrap}
+#tab-receive .rcv-sum{flex:1;min-width:160px;font-weight:600;font-variant-numeric:tabular-nums}
+#tab-receive .rcv-sum small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+#tab-receive .rcv-po-lines{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#tab-receive .rcv-po-lines span{padding:4px 10px;border-radius:999px;background:var(--surface2);font-size:13px}
+@media (max-width:600px){#tab-receive .rcv-actionbar{bottom:8px}#tab-receive .rcv-actionbar .btn{flex:1}}
+</style>
 <section class="tab" id="tab-receive">
   <div class="hero">
     <div class="eyebrow reveal">ของใหม่</div>
     <h1 class="h-title reveal d1">รับเข้าคลัง</h1>
-    <p class="h-sub reveal d2">ยิงหรือพิมพ์บาร์โค้ดของใหม่ บาร์โค้ดที่ยังไม่มีในระบบจะลงทะเบียนให้ แล้วเข้าคลังรอจัดเก็บ ของที่ลูกค้าส่งกลับให้ใช้หน้ารับคืน</p>
+    <p class="h-sub reveal d2">เลือกใบสั่งซื้อ (ถ้ามี) ตั้งค่ารับเข้า แล้วยิงกล่องทีละใบ — ยังไม่บันทึกจนกว่าจะกดยืนยัน</p>
   </div>
-  <div class="card reveal" style="padding:20px;margin-bottom:14px;">
-    <div class="field"><label>ใบสั่งซื้อ (PO) — ไม่บังคับ</label>
+  <div class="rcv-steps">
+    <div class="card rcv-step reveal">
+      <div class="rcv-step-hd"><span class="rcv-num">1</span><div><b>ใบสั่งซื้อ</b><small>ไม่บังคับ — ถ้ามี ระบบจะเทียบยอดให้</small></div></div>
       <div class="row" style="gap:8px;flex-wrap:nowrap;"><select id="rcvPO" style="flex:1;min-width:0;"></select>
         <button type="button" class="btn ghost sm" id="btnPONew">+ สร้าง PO</button>
-        <button type="button" class="btn ghost sm" id="btnPOClose">ปิด PO</button></div></div>
-    <div id="poList" class="muted small" style="margin-top:6px;"></div>
+        <button type="button" class="btn ghost sm" id="btnPOClose">ปิด PO</button></div>
+      <div id="poList" class="rcv-po-lines muted small"></div>
+    </div>
+    <div class="card rcv-step reveal d1">
+      <div class="rcv-step-hd"><span class="rcv-num">2</span><div><b>ตั้งค่ารับเข้า</b><small>ประตู และประเภทสำหรับบาร์โค้ดใหม่</small></div></div>
+      <div class="grid g2">
+        <div class="field"><label>ประตูที่รับของ</label><select id="rcvGate"></select></div>
+        <div class="field"><label>ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)</label><div class="row" style="gap:8px;flex-wrap:nowrap;"><select id="rcvType" style="flex:1;min-width:0;"></select><button type="button" class="btn ghost sm" id="btnRcvNewType">+ ประเภทใหม่</button></div></div>
+      </div>
+      <div class="field"><label>ซัพพลายเออร์ (ถ้ามี)</label><input id="rcvSupplier" autocomplete="off"></div>
+    </div>
+    <div class="card rcv-step reveal d2">
+      <div class="rcv-step-hd"><span class="rcv-num">3</span><div><b>ยิงกล่อง</b><small>ยิงทีละใบ แล้วตรวจรายการก่อนยืนยัน</small></div><span class="rcv-count" id="rcvCount">0 กล่อง</span></div>
+      <div class="rcv-scan-row"><input id="rcvScan" class="rcv-big-input" placeholder="ยิงบาร์โค้ด แล้วกด Enter" autocomplete="off"><button type="button" class="btn pos" id="btnRcvAdd">เพิ่ม</button></div>
+      <div id="rcvList"></div>
+      <div id="rcvResult"></div>
+    </div>
   </div>
-  <div class="card reveal" style="padding:20px;">
-    <div class="grid g2">
-      <div class="field"><label>ประตูที่รับของ</label><select id="rcvGate"></select></div>
-      <div class="field"><label>ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)</label><div class="row" style="gap:8px;flex-wrap:nowrap;"><select id="rcvType" style="flex:1;min-width:0;"></select><button type="button" class="btn ghost sm" id="btnRcvNewType">+ ประเภทใหม่</button></div></div>
-    </div>
-    <div class="field"><label>ซัพพลายเออร์ (ถ้ามี)</label><input id="rcvSupplier" autocomplete="off"></div>
-    <div class="field"><label>บาร์โค้ด</label>
-      <div class="inv-scan-bar"><input id="rcvScan" placeholder="ยิงบาร์โค้ด แล้วกด Enter" autocomplete="off" style="padding:5px 12px;"><button type="button" class="btn pos sm" id="btnRcvAdd">เพิ่ม</button></div></div>
-    <div id="rcvList"></div>
-    <div id="rcvResult"></div>
-    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px;">
-      <button type="button" class="btn gray" id="btnRcvClear">ล้างรายการ</button>
-      <button type="button" class="btn accent" id="btnRcvSave" disabled>ยืนยันรับเข้า</button>
-    </div>
+  <div class="rcv-actionbar">
+    <div class="rcv-sum" id="rcvSummary">ยังไม่มีกล่อง<small>ยิงกล่องเพื่อเริ่มรับเข้า</small></div>
+    <button type="button" class="btn gray" id="btnRcvClear">ล้างรายการ</button>
+    <button type="button" class="btn accent" id="btnRcvSave" disabled>ยืนยันรับเข้า</button>
   </div>
 </section>
 
@@ -14988,6 +15013,11 @@ function renderReceive(){
   if(keepT)t.value=keepT;
   $('#rcvList').innerHTML=rcvCodes.length?'<div class="c2-label">รายการรับเข้า · <span class="c2-count">'+rcvCodes.length+'</span> ใบ</div><div class="chiplist">'
     +rcvCodes.map(function(c){return '<span class="chip2"><span><span class="c2-tag">'+esc(c)+'</span><span class="c2-type"> · '+(S.boxes[c]?'มีในระบบแล้ว':'กล่องใหม่')+'</span></span><button type="button" class="btn sm ghost" data-rcv-del="'+esc(c)+'" title="เอาออก" aria-label="เอาออก" style="margin-left:8px;padding:2px 9px;">×</button></span>';}).join('')+'</div>':'';
+  var nNew=rcvCodes.filter(function(c){return !S.boxes[c];}).length,nOn=rcvCodes.length-nNew;
+  $('#rcvCount').textContent=rcvCodes.length+' กล่อง';
+  $('#rcvSummary').innerHTML=rcvCodes.length
+    ?rcvCodes.length+' กล่อง<small>ใหม่ '+nNew+' · มีในระบบ '+nOn+'</small>'
+    :'ยังไม่มีกล่อง<small>ยิงกล่องเพื่อเริ่มรับเข้า</small>';
   $('#btnRcvSave').disabled=!rcvCodes.length;
 }
 function rcvAdd(value){
@@ -24203,6 +24233,7 @@ document.addEventListener('change',function(e){
   /* UI strings that previously stayed Thai in English mode. Only fills gaps. */
   (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})(
     {"ดูรายละเอียดตามลูกค้า ›": "View details by customer ›", "เข้า 7 วัน": "In, 7 days", "ออก 7 วัน": "Out, 7 days", "พฤ": "Thu", "อา": "Sun", "จ": "Mon", "อ": "Tue", "พ": "Wed", "ศ": "Fri", "ส": "Sat", "เดือน": "Month", "ปี": "Year", "ระบุวัน": "Custom dates", "นับเฉพาะกล่องที่มีความเคลื่อนไหวล่าสุดในช่วงนี้ — ทั้งหมด": "Counts only boxes last active in this period — all", "กล่องมีปัญหา (Exception)": "Exception boxes", "ความเคลื่อนไหว": "Movements", "กรองตามวันที่ผ่านประตูเข้า/ออกจริง — ทั้งหมด": "Filter by actual gate in/out date — all", "วันนี้ · ขาเข้า": "Today · inbound", "วันนี้ · ขาออก": "Today · outbound", "กรองตามวันครบกำหนดคืน — ทั้งหมด — พบ 1 ใบ": "Filter by return due date — all — 1 box found", "วันที่ส่งออก": "Shipped on", "ครบกำหนดคืน": "Due back", "สถานะอุปกรณ์": "Device status", "อุปกรณ์ประจำ Gate": "Gate devices", "ยังไม่มี FX9600 ที่ผูกกับ Gate นี้": "No FX9600 bound to this gate yet", "ยังไม่ผูก": "Not bound", "อุปกรณ์ส่วนกลาง": "Shared devices", "ยังไม่พบการเชื่อมต่อ": "No connection seen", "มูลค่าทรัพย์สินที่อยู่นอกคลัง": "Asset value outside warehouses", "บาท": "THB", "→ คงที่ 0 บาท": "→ unchanged 0 THB", "เพิ่มข้อมูล": "Add data", "รีเฟรชข้อมูลล่าสุด": "Refresh data", "ผู้ที่ล็อกอิน / ผู้บันทึกปัจจุบัน — คลิกเพื่อดูบัตรพนักงาน": "Signed-in user / current recorder — click to view the badge", "เปลี่ยนภาษา": "Change language", "ไม่จำกัดช่วงเวลา": "No time limit", "แสดงข้อมูลย้อนหลังตามจำนวนวัน รวมวันนี้": "Show past data by number of days, including today", "แสดงข้อมูลย้อนหลังตามจำนวนเดือน": "Show past data by number of months", "แสดงข้อมูลย้อนหลังตามจำนวนปี": "Show past data by number of years", "กำหนดช่วงวันที่เริ่มต้นและสิ้นสุด": "Set a start and end date", "ดูกล่องในคลัง": "View boxes in warehouse", "ดูกล่องที่อยู่กับลูกค้า": "View boxes with customers", "ดูกล่องชำรุด": "View damaged boxes", "ดูกล่องที่เดินผ่านประตูดังกล่าว": "View boxes that passed this gate", "ดูกล่องที่ผ่านประตูออก": "View boxes that passed Gate Out", "จัดการการผูก FX9600": "Manage FX9600 bindings", "จัดการการเชื่อมต่อ PDA": "Manage PDA connections", "เปรียบเทียบมูลค่ากล่องที่อยู่กับลูกค้าในวันนี้กับวันก่อนหน้า — คงที่ 0 บาท หมายถึงมูลค่าไม่เปลี่ยนแปลง": "Compares today's value held by customers with the previous day — unchanged 0 THB means no change", "มุมมองสต็อกกล่องตามข้อมูลหลัก — รับเข้าด้วยการสแกนบาร์โค้ด ระบบดึงประเภท·หน่วย·พิกัดให้อัตโนมัติ · เลือกหลายใบเพื่อย้ายพิกัด/แจ้งกล่องหายพร้อมกัน · ทุกการเปลี่ยนแปลงบันทึก ประวัติการใช้งาน": "Box stock by master data — receive by barcode scan; type, unit and position fill in automatically · select several to relocate or report lost · every change is logged", "สต็อกกล่องทั้งหมด": "All box stock", "หลายค่าได้ · กด Enter หรือคั่นด้วย ,": "Multiple values · press Enter or separate with ,", "รอเข้าคลัง": "Awaiting inbound", "แยกตามคลัง": "By warehouse", "ทุกคลัง": "All warehouses", "กล่องหาย": "Lost boxes", "ค้นหาบาร์โค้ด / ประเภท / ลูกค้า · หลายค่าได้ (Enter หรือ ,)": "Search barcode / type / customer · multiple values (Enter or ,)", "ค้นหาได้หลายค่า — กด Enter หรือคั่นด้วย , เพื่อเพิ่มรายการ": "Search multiple values — press Enter or , to add", "ผ่านประตูเข้ามาแล้ว อยู่ในคลัง": "Passed Gate In, now in the warehouse", "ลงทะเบียนแล้ว ยังไม่ผ่านประตูขาเข้า": "Registered, not yet through Gate In", "จัดกลุ่มตามประเภทและพิกัด พร้อมแสดงจำนวนรวม": "Group by type and position with totals", "เลือกไฟล์ Excel/CSV เพื่อนำเข้ารายการสต็อก — เลือกไฟล์แล้วจับคู่คอลัมน์เอง ไม่ต้องใช้ชื่อหัวคอลัมน์ตายตัว": "Choose an Excel/CSV stock file — map the columns after choosing; no fixed headers needed", "ส่งออกข้อมูลหลัก พร้อมประวัติการเคลื่อนไหว ป้ายทะเบียน LPR และทะเบียนรถ": "Export master data with movement history, LPR plates and vehicles", "ตั้งค่าระบบ": "System setup", "บทบาทและสิทธิ์": "Roles & permissions", "ไม่มีอีเมล": "No email", "คลิกเพื่อแก้ไขชื่อลูกค้า": "Click to edit customer name", "คลิกเพื่อแก้ไขประเภทลูกค้า": "Click to edit customer type", "คลิกเพื่อแก้ไขสถานะลูกค้า": "Click to edit customer status", "คลิกเพื่อแก้ไขจำนวนวันยืม": "Click to edit loan days", "คลิกเพื่อแก้ไขที่อยู่/สาขา": "Click to edit address/branch", "คลิกเพื่อเพิ่มอีเมล": "Click to add email", "ดูกล่องที่ลูกค้าถืออยู่": "View boxes held by this customer", "จำนวนประตู": "Gates", "พื้นที่": "Area", "พร้อมใช้งาน": "Ready", "บทบาทไม่มีสิทธิ์": "Role has no permissions", "บทบาท": "Role", "การเข้าถึง": "Access", "จัดการบัญชีเว็บ": "Manage web account", "เพิ่มตำแหน่ง / สร้างแร็ก": "Add position / build rack", "คลิกที่ช่องบนผังเพื่อสแกนจัดเก็บ (Putaway) · คลิกแถวในมุมมองตารางเพื่อแก้ไขตำแหน่ง": "Click a slot on the map to scan putaway · click a table row to edit a position", "แก้ไขชื่อแร็ค": "Rename rack", "แก้ไขชั้น": "Rename shelf", "เพิ่มบทบาท": "Add role", "สิทธิ์ทั้งหมดในระบบ — แก้ไขหรือลบไม่ได้": "All permissions — cannot be edited or deleted", "เจ้าหน้าที่คลัง": "Warehouse staff", "สามารถจัดการกล่อง ทำรายการยืม/คืน และดูข้อมูลลูกค้า": "Manage boxes, lend/return, and view customers", "ผู้จัดการคลัง": "Warehouse manager", "ดูแลงานคลังทั้งหมด ทำรายการยืม–คืน และดูรายงาน": "Oversees warehouse work, lending/returns and reports", "ผู้ดูแลระบบ — จัดการข้อมูลหลัก บทบาท และพนักงาน": "Administrator — master data, roles and employees", "ดูข้อมูลได้อย่างเดียว ทำรายการไม่ได้": "Read-only; cannot transact", "ค้นหาบทบาท · คำอธิบาย": "Search role · description", "บทบาทของระบบ แก้ไขหรือลบไม่ได้": "System role — cannot be edited or deleted", "ดูรายชื่อผู้ถือบทบาทนี้": "View people with this role", "หมวดหมู่": "Category", "ทั้งหมด": "All", "ต้องตั้งค่า": "Needs setup", "ยังไม่มีบัญชีเว็บ": "No web account", "ยังไม่มีบทบาท": "No role", "บทบาทปิดใช้งาน": "Role disabled", "ไม่พบบทบาท": "Role not found", "พ้นสภาพ": "Left", "โหลดสิทธิ์ไม่สำเร็จ": "Permissions failed to load"});
+  (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})({"เลือกใบสั่งซื้อ (ถ้ามี) ตั้งค่ารับเข้า แล้วยิงกล่องทีละใบ — ยังไม่บันทึกจนกว่าจะกดยืนยัน": "Pick a purchase order (if any), set up receiving, then scan boxes one by one. Nothing is saved until you confirm.", "ไม่บังคับ — ถ้ามี ระบบจะเทียบยอดให้": "Optional — if there is one, the system checks the counts.", "ตั้งค่ารับเข้า": "Receiving setup", "ประตู และประเภทสำหรับบาร์โค้ดใหม่": "Gate and box type for new barcodes", "ยิงกล่อง": "Scan boxes", "ยิงทีละใบ แล้วตรวจรายการก่อนยืนยัน": "Scan one at a time, then check the list before confirming", "ยิงบาร์โค้ด แล้วกด Enter": "Scan a barcode, then press Enter", "ยังไม่มีกล่อง": "No boxes yet", "ยิงกล่องเพื่อเริ่มรับเข้า": "Scan a box to start receiving", "ใหม่": "new", "มีในระบบ": "on file"});
   /* Whole-string patterns with a number or name inside; run before the unit rules. */
   RE.unshift(
     [/^แนวโน้มการเคลื่อนไหว (\d+) วันล่าสุด$/, "Movement trend, last $1 days"],
