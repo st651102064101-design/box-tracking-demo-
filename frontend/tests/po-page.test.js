@@ -45,6 +45,21 @@ describe('the quick purchase order pop-up', () => {
     expect(run).toContain('irPoLoad(created[0])');
   });
 
+  it('several imported orders wait on Receive to be picked, until closed', () => {
+    expect(html).toContain('id="irQueue"');
+    expect(html).toContain('irEnqueue(created)');
+    expect(html).toContain('irDequeue(id);return po;');
+    const queue = html.slice(html.indexOf("var IR_QUEUE="), html.indexOf('function irLoadQueue('));
+    const store = {};
+    const ctx = { localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, irLoadQueue: () => {} };
+    vm.createContext(ctx);
+    vm.runInContext(queue, ctx);
+    ctx.irEnqueue(['A', 'B']);
+    ctx.irEnqueue(['B', 'C']);
+    ctx.irDequeue('B');
+    expect(ctx.irQueueIds()).toEqual(['A', 'C']);
+  });
+
   it('numbers the next PO after the highest one of that day', () => {
     const src = html.slice(html.indexOf('function pqNextId('), html.indexOf('function pqDefaults('));
     const ctx = {};

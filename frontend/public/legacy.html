@@ -3421,6 +3421,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
     <div class="card inv-card">
       <div class="inv-head"><b>ใบสั่งซื้อ</b></div>
       <button type="button" class="btn accent ir-new" id="irNewPo">+ สร้าง PO เพื่อรับสินค้า</button>
+      <div id="irQueueBox" hidden><div class="muted small" style="margin:12px 0 4px;">PO ที่นำเข้าและรอรับของ — แตะเพื่อรับ</div><div id="irQueue" class="ir-cards"></div></div>
       <div id="invPoBar" class="inv-po-bar" hidden></div>
     </div>
     <div class="card inv-card" id="irItemsCard">
@@ -15159,9 +15160,11 @@ function poRunImport(){
       .then(poJson).then(function(){created.push(p.id);}).catch(function(e){failed.push(p.id+' ('+e.message+')');});
   });},Promise.resolve()).then(function(){
     return loadPOs().then(function(){
+      /* One order in the file opens straight away for receiving; several wait
+         on the Receive page to be picked. */
+      if(poInvMode()&&created.length&&!(created.length===1&&!failed.length))irEnqueue(created);
       if(!failed.length){
         poCloseInline();toast('นำเข้า PO แล้ว',created.length+' ใบ','ok');
-        /* One order in the file opens straight away for receiving. */
         if(poInvMode()&&created.length===1){irRows=[];irUndoStack=[];return irPoLoad(created[0]);}
         return;
       }
@@ -15228,7 +15231,23 @@ function irShow(){
   if(st)st.hidden=on;if(ab)ab.hidden=on;p.hidden=!on;
   if(on){irLoadLists();if(!irRows.length&&!irPo)irRestoreDraft();irRender();}
 }
+/* Orders imported from one file wait here until each is received (or
+   cancelled); only the ones still open are offered. */
+var IR_QUEUE='smarttrace_inv_receive_queue',irQueueInfo=[];
+function irQueueIds(){try{var a=JSON.parse(localStorage.getItem(IR_QUEUE)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function irQueueSet(ids){try{localStorage.setItem(IR_QUEUE,JSON.stringify(ids));}catch(e){}}
+function irEnqueue(ids){var have=irQueueIds();ids.forEach(function(i){if(have.indexOf(i)<0)have.push(i);});irQueueSet(have);irLoadQueue();}
+function irDequeue(id){irQueueSet(irQueueIds().filter(function(i){return i!==id;}));irQueueInfo=irQueueInfo.filter(function(p){return p.id!==id;});}
+function irLoadQueue(){
+  var ids=irQueueIds();if(!ids.length){irQueueInfo=[];irRender();return;}
+  apiFetch('/api/purchase-orders?status=open',{headers:authHeaders()}).then(poJson).then(function(d){
+    irQueueInfo=(d.items||[]).filter(function(p){return ids.indexOf(p.id)>=0;});
+    irQueueSet(ids.filter(function(i){return irQueueInfo.some(function(p){return p.id===i;});}));
+    irRender();
+  }).catch(function(){});
+}
 function irLoadLists(){
+  irLoadQueue();
   apiFetch('/api/items',{headers:authHeaders()}).then(poJson).then(function(d){
     poItemsCache=d.items||[];
     $('#invItemList').innerHTML=poItemsCache.map(function(it){return '<option value="'+esc(it.name)+'"></option>';}).join('');
@@ -15323,6 +15342,11 @@ function irRender(){
       +'<button type="button" class="btn ghost sm" id="irCancelPo" style="margin-left:auto;">ยกเลิก PO</button>';
     $('#irCancelPo').onclick=irCancelPo;
   }else{bar.hidden=true;bar.innerHTML='';}
+  $('#irQueueBox').hidden=!!irPo||!irQueueInfo.length;
+  $('#irQueue').innerHTML=irQueueInfo.map(function(p){
+    var n=(p.lines||[]).reduce(function(s,l){return s+(l.qty||0);},0);
+    return '<button type="button" class="ir-card" data-ir-q="'+esc(p.id)+'"><b>'+esc(p.id)+'</b><small>'+esc(p.supplier||'-')+' · '+(p.lines||[]).length+' รายการ · '+n+' ชิ้น</small></button>';
+  }).join('');
   $('#irClear').hidden=!val('invScan');
   $('#invRows').innerHTML=irRows.map(function(r,i){
     var now=irCount(r),onPo=r.poQty!=null,got=(r.poRecv||0)+now;
@@ -15374,7 +15398,7 @@ function irConfirm(){
 function irPersist(){if(!irPo)return;try{localStorage.setItem(IR_DRAFT,JSON.stringify({po:irPo.id,rows:irRows}));}catch(e){}}
 function irClearDraft(){try{localStorage.removeItem(IR_DRAFT);}catch(e){}}
 function irReset(){irPo=null;irRows=[];irUndoStack=[];irActive=-1;irClearDraft();irRender();}
-function irClosePo(id){return apiFetch('/api/purchase-orders/'+encodeURIComponent(id)+'/close',{method:'POST',headers:authHeaders()}).then(poJson);}
+function irClosePo(id){return apiFetch('/api/purchase-orders/'+encodeURIComponent(id)+'/close',{method:'POST',headers:authHeaders()}).then(poJson).then(function(po){irDequeue(id);return po;});}
 /* A PO that will not be used is closed, so it does not stay open unseen. */
 function irCancelPo(){
   if(!irPo||!window.confirm('ยกเลิก '+irPo.id+' ?'))return;
@@ -15397,6 +15421,7 @@ function irRestoreDraft(){
   $('#irClear').onclick=function(){setv('invScan','');$('#irClear').hidden=true;$('#invScan').focus();};
   $('#invScan').addEventListener('input',function(){$('#irClear').hidden=!this.value;});
   $('#invItemAddBtn').onclick=irAddItem;
+  $('#irQueue').addEventListener('click',function(e){var c=e.target.closest('[data-ir-q]');if(!c)return;irRows=[];irUndoStack=[];irPoLoad(c.getAttribute('data-ir-q')).catch(function(err){toast('เปิด PO ไม่ได้',err.message,'err');});});
   $('#irUndo').onclick=irUndo;
   $('#invRows').addEventListener('click',function(e){
     var m=e.target.closest('[data-ir-minus]'),pl=e.target.closest('[data-ir-plus]');
