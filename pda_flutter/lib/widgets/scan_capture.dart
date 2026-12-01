@@ -66,6 +66,10 @@ class _ScanCaptureState extends State<ScanCapture> {
   Timer? _idle;
   int _prevLen = 0;
   void Function(String code)? _intentTarget;
+
+  /// Kept from binding: dispose can no longer look it up through the context,
+  /// and a claim that is never released swallows every later intent scan.
+  AppController? _owner;
   String? _lastCode;
   DateTime? _lastAt;
 
@@ -112,6 +116,7 @@ class _ScanCaptureState extends State<ScanCapture> {
       if (!mounted || !widget.enabled) return;
       _emit(code);
     };
+    _owner = c;
     if (widget.enabled) {
       c.claimBarcodeTarget(_intentTarget!);
     } else {
@@ -136,12 +141,7 @@ class _ScanCaptureState extends State<ScanCapture> {
   void dispose() {
     _idle?.cancel();
     final target = _intentTarget;
-    if (target != null) {
-      try {
-        Provider.of<AppController>(context, listen: false)
-            .releaseBarcodeTarget(target);
-      } catch (_) {}
-    }
+    if (target != null) _owner?.releaseBarcodeTarget(target);
     _focus.removeListener(_keepFocus);
     _ctrl.dispose();
     _focus.dispose();
