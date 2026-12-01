@@ -29,6 +29,9 @@ class CountApi extends FakeApi {
     scans.add(List.of(tags));
     return session();
   }
+
+  @override
+  Future<Map<String, dynamic>> closeCycleCount(String id) async => session();
 }
 
 void main() {
@@ -69,6 +72,53 @@ void main() {
       ['CRT-01']
     ]);
     await tester.pumpWidget(const SizedBox());
+    c.dispose();
+  });
+
+  testWidgets('a tag counted last round can be read again after closing it',
+      (tester) async {
+    tester.view.physicalSize = const Size(480, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = CountApi();
+    final c = await makeController(api);
+    c.debugHasIntegratedRfid = true;
+    c.goCycleCount();
+    c.setScanInputMode(ScanInputMode.rfid);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppController>.value(value: c),
+        ChangeNotifierProvider<LocaleController>.value(
+            value: LocaleController(c.prefs)),
+      ],
+      child: const MaterialApp(home: Scaffold(body: CycleCountScreen())),
+    ));
+    await tester.pump();
+    await tester.pump();
+
+    c.debugReaderTag('CRT-02');
+    await tester.pump();
+    await tester.pump();
+    expect(api.scans, [
+      ['CRT-02']
+    ]);
+
+    await tester.tap(find.text('ปิดรอบและบันทึกผล'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ปิดรอบ'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    c.debugReaderTag('CRT-02');
+    await tester.pump();
+    await tester.pump();
+    expect(api.scans, [
+      ['CRT-02'],
+      ['CRT-02']
+    ]);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
     c.dispose();
   });
 }

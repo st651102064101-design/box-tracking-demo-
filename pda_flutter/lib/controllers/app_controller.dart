@@ -445,6 +445,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// not the count itself (that's server state, S._session).
   final List<String> cycleCountRfidHits = [];
 
+  /// A closed count round takes its finds with it: the next round has to hear
+  /// the same tags again.
+  void resetCycleCountHits() {
+    cycleCountRfidHits.clear();
+    _unresolvedRfidWarned.clear();
+  }
+
   /// Same idea as [trackRfidHits] but for barcode mode: every distinct box a
   /// scan (or a completed typed code) has resolved to, in the order found.
   /// Without this, a keyboard-wedge scanner that doesn't clear the field
@@ -1611,6 +1618,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Tests drive capability without Android [Build] fields.
   @visibleForTesting
   set debugHasIntegratedRfid(bool v) => _hasIntegratedRfid = v;
+
+  /// One read, as the reader would report it.
+  @visibleForTesting
+  void debugReaderTag(String epc) => _onReaderTag(epc);
 
   /// Receiving flow: create -> label -> tag -> putaway (see
   /// BoxRegisterScreen), copied from legacy.html's own box-registration +

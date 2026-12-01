@@ -181,6 +181,8 @@ class _CycleCountScreenState extends State<CycleCountScreen> {
     try {
       await _c.api.closeCycleCount(session['id'].toString());
       if (!mounted) return;
+      _c.resetCycleCountHits();
+      _consumedRfidHits = 0;
       _c.toastMsg('บันทึกผลตรวจนับแล้ว', '${session['id']}', ResultKind.ok);
       // Closing a round used to leave this screen in its setup state, where
       // the only thing visible was the resume explanation and the scanner was
