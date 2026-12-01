@@ -121,6 +121,23 @@ class _TrackScreenState extends State<TrackScreen> {
         _showAllHistory ? history : history.take(_historyPreview).toList();
     final barcode = c.scanInputMode == ScanInputMode.barcode;
 
+    final resultFirst = box != null && !_showTypeField;
+    final prompt = <Widget>[
+      _scanPromptCard(c, loc),
+      if (barcode) ...[
+        const SizedBox(height: 16),
+        _orDivider(loc),
+        const SizedBox(height: 16),
+        _typeCodeButton(loc),
+        if (_showTypeField) ...[
+          const SizedBox(height: 12),
+          _searchField(c, loc),
+          const SizedBox(height: 12),
+          _searchButton(c, loc),
+        ],
+      ],
+    ];
+
     return AutoHideHeader(
       header: StickyHeader(
         onBack: c.backToHome,
@@ -137,19 +154,13 @@ class _TrackScreenState extends State<TrackScreen> {
                   _inputModeToggle(c, loc),
                   const SizedBox(height: 12),
                 ],
-                _scanPromptCard(c, loc),
-                if (barcode) ...[
+                // A found box leads, so it is read without scrolling; the
+                // scan prompt moves under it. While typing, the field stays up.
+                if (resultFirst) ...[
+                  _card(c, box, loc),
                   const SizedBox(height: 16),
-                  _orDivider(loc),
-                  const SizedBox(height: 16),
-                  _typeCodeButton(loc),
-                  if (_showTypeField) ...[
-                    const SizedBox(height: 12),
-                    _searchField(c, loc),
-                    const SizedBox(height: 12),
-                    _searchButton(c, loc),
-                  ],
                 ],
+                ...prompt,
                 const SizedBox(height: 18),
                 if (hits.isNotEmpty) ...[
                   _sectionHead(
@@ -176,7 +187,7 @@ class _TrackScreenState extends State<TrackScreen> {
                               fontWeight: FontWeight.w600)),
                     ),
                   ),
-                if (box != null) _card(c, box, loc),
+                if (box != null && !resultFirst) _card(c, box, loc),
                 if (box == null &&
                     c.trackSuggestions.isEmpty &&
                     hits.isEmpty &&
@@ -548,6 +559,12 @@ class _TrackScreenState extends State<TrackScreen> {
         parts.add('${loc.t('โซน')} ${l['zone']}');
       }
       if ((l['rack'] ?? '').toString().isNotEmpty) parts.add('${l['rack']}');
+      if ((l['shelf'] ?? '').toString().isNotEmpty) {
+        parts.add('${loc.t('ชั้น')} ${l['shelf']}');
+      }
+      if ((l['slot'] ?? '').toString().isNotEmpty) {
+        parts.add('${loc.t('ช่อง')} ${l['slot']}');
+      }
       line1Label = loc.t('ตำแหน่ง');
       line1 = (l['zone'] != null || l['rack'] != null) && parts.length > 1
           ? parts.join(' · ')
@@ -563,6 +580,7 @@ class _TrackScreenState extends State<TrackScreen> {
           return C.ink2;
         case 'lost':
           return C.red;
+        case 'putaway':
         case 'relocate':
           return C.ink2;
         default:
@@ -665,6 +683,8 @@ class _TrackScreenState extends State<TrackScreen> {
                           '${loc.t('รับคืนเข้า')} ${S.whName(h['wh']?.toString())}';
                     } else if (dir == 'lost') {
                       title = loc.t('ตีเป็นสูญหาย');
+                    } else if (dir == 'putaway') {
+                      title = loc.t('จัดเก็บเข้าชั้น');
                     } else if (dir == 'relocate') {
                       title = loc.t('ย้ายตำแหน่ง');
                     } else {
@@ -673,6 +693,14 @@ class _TrackScreenState extends State<TrackScreen> {
                     final meta = <String>[c.fmtTs(h['ts']?.toString())];
                     if ((h['recorder'] ?? '').toString().isNotEmpty) {
                       meta.add('${loc.t('โดย')} ${h['recorder']}');
+                    }
+                    final to = h['loc'];
+                    if ((dir == 'putaway' || dir == 'relocate') && to is Map) {
+                      final slot = locationText({
+                        for (final k in ['zone', 'rack', 'shelf', 'slot'])
+                          k: (to[k] ?? '').toString()
+                      });
+                      if (slot.isNotEmpty) meta.add(slot);
                     }
                     if (dir == 'out' && (h['do'] ?? '').toString().isNotEmpty) {
                       meta.add('${h['do']}');

@@ -141,4 +141,36 @@ void main() {
     expect(find.text('BOX-001'), findsOneWidget);
     expect(find.text('BOX-100'), findsOneWidget);
   });
+
+  testWidgets('a scanned box shows first, with its full slot and putaway',
+      (tester) async {
+    tester.view.physicalSize = const Size(480, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = await _controllerWith(3);
+    final raw = c.S!.boxesRaw['BOX-001'] as Map;
+    raw['location'] = {
+      'wh': 'WH-1', 'zone': 'A', 'rack': 'R-01', 'shelf': '1', 'slot': '02'
+    };
+    raw['history'] = [
+      {
+        'dir': 'putaway',
+        'ts': '2026-11-30T09:46:00Z',
+        'recorder': 'Somsri',
+        'loc': {'zone': 'A', 'rack': 'R-01', 'shelf': '1', 'slot': '02'}
+      }
+    ];
+    await tester.pumpWidget(await _wrap(c));
+    c.onTrackChanged('BOX-001');
+    c.doTrack();
+    await tester.pumpAndSettle();
+
+    final where = find.text('คลัง 1 · โซน A · R-01 · ชั้น 1 · ช่อง 02');
+    expect(where, findsOneWidget);
+    expect(tester.getBottomLeft(where).dy, lessThan(500),
+        reason: 'visible without scrolling');
+    await tester.scrollUntilVisible(find.text('จัดเก็บเข้าชั้น'), 200);
+    expect(find.text('ลงทะเบียน'), findsNothing);
+    expect(find.textContaining('A / R-01 / 1 / 02'), findsOneWidget);
+  });
 }
