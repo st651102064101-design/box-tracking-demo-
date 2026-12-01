@@ -63,6 +63,7 @@ describe('the quick purchase order pop-up', () => {
   it('the order pop-up opens on the choice of manual or Excel', () => {
     const modal = html.slice(html.indexOf('function pqOpenModal('), html.indexOf('function pqEnsureSupplier('));
     expect(modal).toContain('id="pqChoice"');
+    expect(modal).not.toContain('pqModeRow');
     expect(modal).toContain("$('#pqChooseManual').onclick");
     expect(modal).toContain("$('#pqChooseExcel').onclick");
     expect(modal).toContain("$('#poImportFile').click();};");
