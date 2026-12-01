@@ -30,4 +30,9 @@ void main() {
     ], warehouseId: 'WH-1', now: now);
     expect(s.inWarehouse, 1);
   });
+
+  test('a box with no known warehouse still counts, as on the home screen', () {
+    final s = BoxSummary.of([b('warehouse')], warehouseId: 'WH-1', now: now);
+    expect(s.inWarehouse, 1);
+  });
 }

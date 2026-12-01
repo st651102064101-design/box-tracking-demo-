@@ -28,8 +28,10 @@ class BoxSummary {
     final clock = now ?? DateTime.now();
     var inWh = 0, waiting = 0, out = 0, late = 0, hold = 0, dmg = 0, lost = 0;
     for (final b in boxes) {
-      if (warehouseId.isNotEmpty && b.location['wh'] != warehouseId &&
-          b.currentWh != warehouseId) {
+      // A box whose warehouse is unknown is not dropped: the home screen counts
+      // it, so this must too (see Box.currentWh: don't know, don't block).
+      final where = b.currentWh;
+      if (warehouseId.isNotEmpty && where.isNotEmpty && where != warehouseId) {
         continue;
       }
       switch (b.status) {
