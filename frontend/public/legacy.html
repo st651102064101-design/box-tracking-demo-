@@ -3372,6 +3372,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 #tab-receive .inv-search input{flex:1;min-width:0;font-size:17px;padding:14px 16px}
 #tab-receive .ir-scan input{border-color:var(--accent)}
 #tab-receive .ir-new{width:100%;padding:15px;font-size:17px}
+#tab-receive .ir-new:hover,#tab-receive .ir-new:active,#tab-receive .ir-new:focus{transform:none !important;box-shadow:none}
 #tab-receive .inv-po-bar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 16%,var(--surface2));font-weight:600}
 #tab-receive .inv-po-bar .ok{color:var(--accent)}
 #tab-receive .inv-po-bar small{color:var(--muted);font-weight:500}
@@ -15060,21 +15061,24 @@ function poCellDate(v){
 function poBuildFromRows(rows,h,c){
   var missing=PO_FIELDS.filter(function(f){return f.req&&c[f.key]<0;}).map(function(f){return f.label;});
   if(missing.length)return {error:'ยังไม่ได้เลือกคอลัมน์: '+missing.join(', ')};
-  var byName={};Object.values(S.boxtypes||{}).forEach(function(t){byName[String(t.id).toLowerCase()]=t.id;byName[String(t.name||'').trim().toLowerCase()]=t.id;});
+  var inv=typeof poInvMode==='function'&&poInvMode();
+  var key=inv?'itemId':'boxType',byName={};
+  if(inv){(poItemsCache||[]).forEach(function(t){byName[String(t.id).toLowerCase()]=t.id;byName[String(t.name||'').trim().toLowerCase()]=t.id;});}
+  else{Object.values(S.boxtypes||{}).forEach(function(t){byName[String(t.id).toLowerCase()]=t.id;byName[String(t.name||'').trim().toLowerCase()]=t.id;});}
   var pos={},order=[],errors=[];
   rows.slice(h+1).forEach(function(r,i){
     var line=h+2+i,id=String(r[c.id]||'').trim(),type=String(r[c.type]||'').trim(),qtyRaw=r[c.qty];
     if(!id&&!type&&!String(qtyRaw).trim())return;
     if(!id){errors.push('แถว '+line+': ไม่มีเลขที่ PO');return;}
     var typeId=byName[type.toLowerCase()];
-    if(!typeId)errors.push('แถว '+line+': ไม่รู้จักประเภท "'+type+'" (เพิ่มประเภทใหม่ในฟอร์มก่อน)');
+    if(!typeId)errors.push('แถว '+line+(inv?': ไม่รู้จักรายการ "':': ไม่รู้จักประเภท "')+type+'"'+(inv?' (สร้างในหน้ารายการสินค้าก่อน)':' (เพิ่มประเภทใหม่ในฟอร์มก่อน)'));
     var qty=Number(qtyRaw);
     if(!(qty>0)||Math.floor(qty)!==qty)errors.push('แถว '+line+': จำนวนต้องเป็นจำนวนเต็มบวก');
     if(!pos[id]){pos[id]={id:id,poDate:'',supplier:'',lines:[]};order.push(id);}
     var p=pos[id];
     if(!p.poDate&&c.date>=0)p.poDate=poCellDate(r[c.date]);
     if(!p.supplier&&c.supplier>=0)p.supplier=String(r[c.supplier]||'').trim();
-    if(typeId&&qty>0){var ex=p.lines.find(function(l){return l.boxType===typeId;});if(ex)ex.qty+=qty;else p.lines.push({boxType:typeId,qty:qty});}
+    if(typeId&&qty>0){var ex=p.lines.find(function(l){return l[key]===typeId;});if(ex)ex.qty+=qty;else{var nl={qty:qty};nl[key]=typeId;p.lines.push(nl);}}
   });
   if(!order.length)return {error:'ไม่พบรายการในไฟล์'};
   return {pos:order.map(function(k){return pos[k];}),errors:errors};
@@ -15195,7 +15199,7 @@ function openNewPO(){
   };
   box.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
-function poCloseInline(){var b=$('#poInline');if(b){b.hidden=true;b.innerHTML='';}poImportState=null;}
+function poCloseInline(){var b=$('#poInline');if(b){b.hidden=true;b.innerHTML='';}poImportState=null;if(document.querySelector('.pq-modal'))closeModal();}
 $('#btnPONew').onclick=openNewPO;
 $('#rcvPO').addEventListener('change',poPicked);
 $('#poList').addEventListener('click',function(e){var b=e.target.closest('[data-po-type]');if(b)setv('rcvType',b.getAttribute('data-po-type'));});
@@ -15410,14 +15414,23 @@ function pqDefaults(){
 }
 /* Suppliers from master data only. */
 function pqSupplierNames(){return Object.values(S.customers||{}).filter(isSupplierKind).map(function(c){return c.name;}).filter(Boolean).sort();}
+function pqSetMode(m){
+  var ex=m==='excel';
+  $('#pqManual').hidden=ex;$('#pqExcel').hidden=!ex;
+  $('#pqModeManual').className='btn '+(ex?'ghost':'accent')+' sm';
+  $('#pqModeExcel').className='btn '+(ex?'accent':'ghost')+' sm';
+  $('#pqSave').hidden=ex;$('#poImportGo').hidden=!ex;
+}
 function pqOpenModal(){
   pqIdTouched=false;
   var sups=pqSupplierNames();
   openModal('<div class="mhead"><h3>สั่งซื้อ</h3><button class="x" data-close>'+IC('close')+'</button></div>'
     +'<div class="mbody pq-modal">'
+    +'<div class="row" style="gap:8px;margin-bottom:12px;"><button type="button" class="btn accent sm" id="pqModeManual">กรอกเอง</button><button type="button" class="btn ghost sm" id="pqModeExcel">นำเข้า Excel</button></div>'
+    +'<div id="pqManual">'
     +'<div class="field"><label>ผู้ขาย (Supplier)</label>'
-    +(sups.length?'<select id="pqSupplier" class="pq-sup"><option value="">— เลือกผู้ขาย —</option>'+sups.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join('')+'</select>'
-      :'<input id="pqSupplier" class="pq-sup" autocomplete="off" placeholder="ชื่อผู้ขาย"><div class="muted small" style="margin-top:4px;">ยังไม่มีผู้ขายในข้อมูลหลัก — เพิ่มได้ที่ ตั้งค่าข้อมูลหลัก › ลูกค้า</div>')+'</div>'
+    +(sups.length?'<select id="pqSupplier" class="pq-sup"><option value="">— เลือกผู้ขาย หรือพิมพ์ใหม่ —</option>'+sups.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join('')+'</select>'
+      :'<input id="pqSupplier" class="pq-sup" autocomplete="off" placeholder="ชื่อผู้ขาย"></div>')
     +'<div class="pq-buyer"><span class="muted small">เลขที่ PO:</span><span class="mono" id="pqIdShow"></span><span class="muted small" style="margin-left:14px;">ผู้สั่งซื้อ:</span><span id="pqBuyerShow"></span></div>'
     +'<div class="field"><label>สินค้า และจำนวน</label><div id="pqLines"></div><datalist id="pqItemList"></datalist></div>'
     +'<div class="field"><label>เลขที่ PO</label><input id="pqId" class="mono" autocomplete="off"></div>'
@@ -15425,20 +15438,30 @@ function pqOpenModal(){
     +'<div class="field"><label>ผู้สั่งซื้อ</label><input id="pqBuyer" autocomplete="off"></div>'
     +'<div class="field"><label>วันที่</label><input id="pqDate" type="date"></div>'
     +'<div class="field"><label>เวลา</label><input id="pqTime" type="time"></div></div></details>'
+    +'</div>'
+    +'<div id="pqExcel" hidden>'
+    +'<div class="muted small" style="margin-bottom:8px;">เลือกไฟล์ .xlsx, .xls หรือ .csv แล้วจับคู่คอลัมน์ในไฟล์กับช่องของ PO</div>'
+    +'<div class="row" style="gap:8px;"><button type="button" class="btn ghost" id="poPick">เลือกไฟล์</button><input type="file" id="poImportFile" accept=".xlsx,.xls,.csv" style="display:none;"></div>'
+    +'<div id="poMapBox"></div><div id="poImportPreview"></div></div>'
     +'<div id="pqError"></div></div>'
-    +'<div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn accent" id="pqSave">บันทึก PO</button></div>');
+    +'<div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn accent" id="pqSave">บันทึก PO</button><button class="btn accent" id="poImportGo" hidden>นำเข้า</button></div>');
   var sheet=$('#modalSheet');if(sheet)sheet.style.width='640px';
   $('#pqLines').innerHTML=pqLineHtml();pqDefaults();
   var showBuyer=function(){$('#pqBuyerShow').textContent=val('pqBuyer')||'-';};showBuyer();
   var showId=function(){$('#pqIdShow').textContent=val('pqId')||'-';};
   $('#pqBuyer').addEventListener('input',showBuyer);
   $('#pqId').addEventListener('input',function(){pqIdTouched=true;showId();});
+  $('#pqModeManual').onclick=function(){pqSetMode('manual');};
+  $('#pqModeExcel').onclick=function(){pqSetMode('excel');};
+  $('#poPick').onclick=function(){$('#poImportFile').click();};
+  $('#poImportFile').onchange=function(){var f=this.files[0];this.value='';if(f)poReadFile(f);};
+  $('#poImportGo').onclick=poRunImport;
   apiFetch('/api/items',{headers:authHeaders()}).then(poJson).then(function(d){
     poItemsCache=d.items||[];var dl=$('#pqItemList');
     if(dl)dl.innerHTML=poItemsCache.filter(function(i){return i.active!==false;}).map(function(i){return '<option value="'+esc(i.name)+'">'+esc(i.category||'')+'</option>';}).join('');
   }).catch(function(){});
   apiFetch('/api/purchase-orders',{headers:authHeaders()}).then(poJson).then(function(d){
-    if(!pqIdTouched&&$('#pqId')){setv('pqId',pqNextId(d.items||[],val('pqDate')));$('#pqIdShow').textContent=val('pqId');}
+    if(!pqIdTouched&&$('#pqId')){setv('pqId',pqNextId(d.items||[],val('pqDate')));showId();}
   }).catch(function(){});
   $('#pqSave').onclick=pqSave;
   $('#pqSupplier').addEventListener('change',function(){if(this.tagName==='SELECT'&&this.value)$('#pqLines .pq-name').focus();});
@@ -15454,10 +15477,20 @@ function pqOpenModal(){
       if(!row.nextElementSibling)pqAddLine(true);else row.nextElementSibling.querySelector('.pq-name').focus();
     }
   });
-  /* Typing in the last row opens the next one, so no button is needed. */
   $('#pqLines').addEventListener('input',function(e){var row=e.target.closest('.pq-line');if(row&&!row.nextElementSibling&&e.target.value)pqAddLine(false);});
   $('#pqLines').addEventListener('click',function(e){var d=e.target.closest('.pq-del');if(!d)return;d.closest('.pq-line').remove();if(!$('#pqLines').children.length)pqAddLine(true);});
   setTimeout(function(){var f=$('#pqSupplier');if(f)f.focus();},200);
+}
+/* A supplier typed on an order that is not in master data is saved there with
+   its name only; every other field stays empty. */
+function pqEnsureSupplier(name){
+  name=(name||'').trim();if(!name)return Promise.resolve();
+  var known=Object.values(S.customers||{}).some(function(c){return isSupplierKind(c)&&String(c.name||'').trim().toLowerCase()===name.toLowerCase();});
+  if(known)return Promise.resolve();
+  var id='SUP-'+Date.now().toString(36).toUpperCase();
+  return apiFetch('/api/masters/customers',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({id:id,name:name,kind:'supplier'})}).then(poJson).then(function(){
+    S.customers[id]={id:id,name:name,kind:'supplier'};if(typeof syncNow==='function')syncNow();
+  }).catch(function(e){toast('ยังไม่ได้เพิ่มผู้ขาย',e.message,'err');});
 }
 function pqSave(){
   var btn=$('#pqSave');if(!btn||btn.disabled)return;
@@ -15477,7 +15510,7 @@ function pqSave(){
   if(!typed.length){fail('ใส่สินค้าอย่างน้อย 1 รายการ');return;}
   if(!val('pqId').trim()){fail('ยังไม่มีเลขที่ PO');return;}
   btn.disabled=true;$('#pqError').innerHTML='';
-  poResolveItems(typed).then(function(lines){
+  pqEnsureSupplier(val('pqSupplier')).then(function(){return poResolveItems(typed);}).then(function(lines){
     var body={id:val('pqId').trim(),supplier:val('pqSupplier').trim(),poDate:val('pqDate')||undefined,poTime:val('pqTime')||undefined,requestedBy:val('pqBuyer').trim(),lines:lines};
     return apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)}).then(poJson);
   }).then(function(po){

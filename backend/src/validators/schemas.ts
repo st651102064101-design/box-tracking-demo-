@@ -82,6 +82,7 @@ export const customerSchema = z.object({
   lineUserId: z.string().trim().max(64).nullish(),
   contactEmail: z.string().trim().email().max(254).nullish(),
   returnDays: z.number().int().nonnegative().nullish(),
+  kind: z.enum(['customer', 'supplier', 'both']).nullish(),
 });
 export const firstSetupSchema = z.object({
   name: z.string().trim().min(1, 'กรุณากรอกชื่อ').max(160),
