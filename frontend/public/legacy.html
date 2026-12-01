@@ -18049,6 +18049,12 @@ function invItemsRender(){
   var card=$('#invItemsCard');if(!card)return;
   var tab=$('#stabItem');if(tab)tab.style.display=poInvMode()?'':'none';
   if(!poInvMode())return;
+  /* Inventory is organised around items: the Items tab comes first and is
+     named for what it is; the box-type catalogue is kept (new boxes need a
+     type) but it is no longer a front tab. */
+  if(tab){tab.textContent='สินค้า';var row=tab.parentNode;row.insertBefore(tab,row.firstChild);}
+  var bt=document.querySelector('.stab[data-stab="btype"]');if(bt)bt.style.display='none';
+  var cur=document.querySelector('.stab.active');if(!cur||cur.style.display==='none'||cur.dataset.stab==='btype')showSetupSub('item');
   apiFetch('/api/items',{headers:authHeaders()}).then(poJson).then(function(d){
     poItemsCache=d.items||[];
     $('#invItemsCount').textContent=poItemsCache.length+' รายการ';

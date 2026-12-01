@@ -137,6 +137,7 @@ describe('purchase orders from Excel', () => {
     expect(html).toContain('function invItemsRender(');
     expect(html).toContain("apiFetch('/api/items/fields',{method:'PUT'");
     expect(html).toContain("tab.style.display=poInvMode()?'':'none';");
+    expect(html).toContain("tab.textContent='สินค้า'");
   });
 
   it('Inventory receive page: PO items with progress, boxes per item, draft kept in the browser', () => {
