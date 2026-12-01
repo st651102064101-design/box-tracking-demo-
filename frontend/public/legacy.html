@@ -14985,7 +14985,7 @@ function poShowPreview(res){
 /* Only these files are read; anything else is refused with the reason. */
 var PO_FILE_RE=/\.(xlsx|xls|csv)$/i;
 function poReadFile(f){
-  if(!PO_FILE_RE.test(f.name)){poImportRaw=null;$('#poMapBox').innerHTML='';poShowPreview({error:'ไฟล์ "'+f.name+'" ไม่รองรับ — ใช้ได้เฉพาะไฟล์ .xlsx, .xls หรือ .csv'});return;}
+  if(!PO_FILE_RE.test(f.name)){poImportRaw=null;{var mb=$('#poMapBox');if(mb)mb.innerHTML='';}poShowPreview({error:'ไฟล์ "'+f.name+'" ไม่รองรับ — ใช้ได้เฉพาะไฟล์ .xlsx, .xls หรือ .csv'});return;}
   var r=new FileReader();
   r.onload=function(){
     try{
@@ -14993,7 +14993,7 @@ function poReadFile(f){
       var wb=XLSX.read(new Uint8Array(r.result),{type:'array',cellDates:true});
       var ws=wb.Sheets[wb.SheetNames[0]];
       var rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true,blankrows:false});
-      if(rows.length<2){poImportRaw=null;$('#poMapBox').innerHTML='';poShowPreview({error:'ไฟล์ต้องมีแถวหัวตารางและอย่างน้อยหนึ่งแถวข้อมูล'});return;}
+      if(rows.length<2){poImportRaw=null;{var mb=$('#poMapBox');if(mb)mb.innerHTML='';}poShowPreview({error:'ไฟล์ต้องมีแถวหัวตารางและอย่างน้อยหนึ่งแถวข้อมูล'});return;}
       poImportRaw={rows:rows,file:f.name};
       poRenderMap();
     }catch(e){poShowPreview({error:'อ่านไฟล์ไม่ได้: '+e.message});}
