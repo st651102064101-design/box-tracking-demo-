@@ -15443,7 +15443,7 @@ function irRestoreDraft(){
 /* ── สั่งซื้อ: a pop-up on Receive. Number, date, time and buyer are filled in;
    the user picks the supplier, then types items and counts. ── */
 var pqIdTouched=false;
-function pqLineHtml(){return '<div class="pq-line"><input class="pq-name" list="pqItemList" placeholder="ชื่อสินค้า" autocomplete="off"><input class="pq-qty" type="number" min="1" inputmode="numeric" placeholder="จำนวน"><button type="button" class="btn ghost pq-del" tabindex="-1" aria-label="ลบแถว">✕</button></div>';}
+function pqLineHtml(){return '<div class="pq-line"><input class="pq-name" list="pqItemList" placeholder="ชื่อสินค้า" autocomplete="off"><input class="pq-qty" type="number" min="1" inputmode="numeric" placeholder="จำนวน" value="1"><button type="button" class="btn ghost pq-del" tabindex="-1" aria-label="ลบแถว">✕</button></div>';}
 function pqAddLine(focus){$('#pqLines').insertAdjacentHTML('beforeend',pqLineHtml());if(focus)$('#pqLines .pq-line:last-child .pq-name').focus();}
 /* PO-20261201-001, counted from the numbers already used today. */
 function pqNextId(all,day){
