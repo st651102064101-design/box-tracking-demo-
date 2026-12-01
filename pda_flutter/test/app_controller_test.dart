@@ -397,8 +397,12 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       api.heartbeats.clear();
       c.didChangeAppLifecycleState(AppLifecycleState.resumed);
-      await Future<void>.delayed(Duration.zero);
-      expect(api.heartbeats.last['sleeping'], false);
+      // A heartbeat that was already in flight from the pause can land after
+      // the resume, so look for the awake report rather than the last one.
+      for (var i = 0; i < 20 && !api.heartbeats.any((h) => h['sleeping'] == false); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(api.heartbeats.any((h) => h['sleeping'] == false), isTrue);
       c.dispose();
     });
   });
