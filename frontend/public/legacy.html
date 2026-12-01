@@ -14887,11 +14887,16 @@ var poImportState=null;
 function poJson(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||('HTTP '+r.status));return d;});}
 /* The box type is typed (or picked from suggestions). Unknown names are
    created on save, so a line never has to wait for a separate step. */
-function poTypeDatalist(){return Object.values(S.boxtypes||{}).map(function(t){return '<option value="'+esc(t.name||t.id)+'"></option>';}).join('');}
-function poLineHtml(){return '<div class="row po-line" style="gap:8px;margin-bottom:6px;"><input class="po-type" list="poTypeList" placeholder="พิมพ์ชื่อประเภทกล่อง" autocomplete="off" style="flex:2;"><input class="po-qty" type="number" min="1" value="1" style="flex:1;"></div>';}
+function poTypeDatalist(){if(poInvMode())return poItemsCache.map(function(t){return '<option value="'+esc(t.name)+'"></option>';}).join('');return Object.values(S.boxtypes||{}).map(function(t){return '<option value="'+esc(t.name||t.id)+'"></option>';}).join('');}
+/* Inventory: a line is an item name, and a new name also takes its type.
+   Other systems: a line is a box type, as before. */
+function poInvMode(){return typeof currentSystem==='function'&&currentSystem()==='inventory';}
+function poLineHtml(){var inv=poInvMode();return '<div class="row po-line" style="gap:8px;margin-bottom:6px;"><input class="po-type" list="poTypeList" placeholder="'+(inv?'พิมพ์ชื่อรายการ':'พิมพ์ชื่อประเภทกล่อง')+'" autocomplete="off" style="flex:2;">'+(inv?'<input class="po-cat" placeholder="ประเภท (ถ้าเป็นรายการใหม่)" autocomplete="off" style="flex:1;">':'')+'<input class="po-qty" type="number" min="1" value="1" style="flex:1;"></div>';}
+var poItemsCache=[];
 function poRefreshTypes(){var dl=$('#poTypeList');if(dl)dl.innerHTML=poTypeDatalist();}
 /* Turns the typed names into box-type ids, creating the ones not on file. */
 function poResolveTypes(typed){
+  if(poInvMode())return poResolveItems(typed);
   var byName={};Object.values(S.boxtypes||{}).forEach(function(t){byName[String(t.id).toLowerCase()]=t.id;byName[String(t.name||'').trim().toLowerCase()]=t.id;});
   var json=poJson;
   var resolved=typed.map(function(t){return {text:t.text,boxType:byName[t.text.toLowerCase()]||null,qty:t.qty};});
@@ -14923,6 +14928,21 @@ function poAddType(){
       if(typeof syncNow==='function')syncNow();
     });
   }).catch(function(e){$('#poError').innerHTML='<div class="banner bad">'+esc(e.message)+'</div>';}).then(function(){btn.disabled=false;});
+}
+/* Inventory: names become item ids; a name that is not on file is created
+   as an item with the type typed beside it. */
+function poResolveItems(typed){
+  var byName={};poItemsCache.forEach(function(it){byName[it.name.trim().toLowerCase()]=it.id;});
+  var resolved=typed.map(function(t){return {text:t.text,cat:t.cat||'',itemId:byName[t.text.toLowerCase()]||null,qty:t.qty};});
+  var names=[];resolved.forEach(function(r){if(!r.itemId&&names.indexOf(r.text.toLowerCase())<0)names.push(r.text.toLowerCase());});
+  return names.reduce(function(chain,key){return chain.then(function(){
+    var first=resolved.filter(function(r){return r.text.toLowerCase()===key;})[0];
+    return apiFetch('/api/items',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({name:first.text,category:first.cat})}).then(poJson).then(function(it){
+      poItemsCache.push(it);resolved.forEach(function(r){if(!r.itemId&&r.text.toLowerCase()===key)r.itemId=it.id;});
+    });
+  });},Promise.resolve()).then(function(){
+    return resolved.map(function(r){return {itemId:r.itemId,qty:r.qty};});
+  });
 }
 /* Excel columns, matched by header text (Thai or English) to suggest the
    mapping; the user can change any of them on screen. */
@@ -15057,6 +15077,7 @@ function openNewPO(){
     +'</div>';
   $('#poLines').innerHTML=poLineHtml();
   $('#poLines').insertAdjacentHTML('beforebegin','<datalist id="poTypeList">'+poTypeDatalist()+'</datalist>');
+  if(poInvMode())apiFetch('/api/items',{headers:authHeaders()}).then(poJson).then(function(d){poItemsCache=d.items||[];poRefreshTypes();}).catch(function(){});
   $('#poCancel').onclick=poCloseInline;
   $('#poAddLine').onclick=function(){$('#poLines').insertAdjacentHTML('beforeend',poLineHtml());};
   $('#poNtAdd').onclick=poAddType;
@@ -15065,7 +15086,7 @@ function openNewPO(){
   $('#poImportGo').onclick=poRunImport;
   $('#poMapBox').addEventListener('change',function(e){if(e.target&&e.target.getAttribute&&e.target.getAttribute('data-map'))poApplyMap();});
   $('#poSave').onclick=function(){
-    var typed=[].map.call(document.querySelectorAll('#poLines .po-line'),function(r){return {text:r.querySelector('.po-type').value.trim(),qty:Number(r.querySelector('.po-qty').value)};});
+    var typed=[].map.call(document.querySelectorAll('#poLines .po-line'),function(r){var c=r.querySelector('.po-cat');return {text:r.querySelector('.po-type').value.trim(),cat:c?c.value.trim():'',qty:Number(r.querySelector('.po-qty').value)};});
     if(typed.some(function(t){return !t.text;})){$('#poError').innerHTML='<div class="banner bad">กรอกชื่อประเภทกล่องทุกรายการ</div>';return;}
     var btn=$('#poSave');btn.disabled=true;
     poResolveTypes(typed).then(function(lines){

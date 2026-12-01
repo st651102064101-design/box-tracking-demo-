@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../db/client.js';
-import { boxTypes, purchaseOrders } from '../db/schema.js';
+import { activeSystem, boxTypes, items, purchaseOrders } from '../db/schema.js';
 import { asyncHandler, httpError } from '../middleware/error.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 
@@ -13,10 +13,14 @@ import { requireAuth, requirePermission } from '../middleware/auth.js';
 export const purchaseOrdersRouter = Router();
 purchaseOrdersRouter.use(requireAuth);
 
-const lineSchema = z.object({
-  boxType: z.string().trim().min(1),
-  qty: z.number().int().positive().max(100000),
-});
+/** A line is either a box type (every system) or an item (Inventory only). */
+const lineSchema = z
+  .object({
+    boxType: z.string().trim().min(1).optional(),
+    itemId: z.string().trim().min(1).max(40).optional(),
+    qty: z.number().int().positive().max(100000),
+  })
+  .refine((l) => Boolean(l.boxType) !== Boolean(l.itemId), 'ระบุประเภทกล่องหรือรายการอย่างใดอย่างหนึ่ง');
 
 const poSchema = z.object({
   id: z.string().trim().min(1).max(64),
@@ -28,11 +32,27 @@ const poSchema = z.object({
 });
 
 /** Every box type named by a line must exist and not be deleted. */
-async function requireKnownTypes(db: ReturnType<typeof getDb>, lines: { boxType: string }[]) {
-  const ids = Array.from(new Set(lines.map((l) => l.boxType)));
+async function requireKnownTypes(db: ReturnType<typeof getDb>, lines: { boxType?: string }[]) {
+  const ids = Array.from(new Set(lines.map((l) => l.boxType).filter((v): v is string => Boolean(v))));
   for (const id of ids) {
     const [t] = await db.select().from(boxTypes).where(eq(boxTypes.id, id));
     if (!t || t.deletedAt) throw httpError(400, `ไม่พบประเภทกล่อง ${id} ในระบบ`, 'unknown_box_type');
+  }
+}
+
+/** Item lines need the Inventory system, and every item must exist and be on. */
+async function requireKnownItems(db: ReturnType<typeof getDb>, lines: { itemId?: string }[]) {
+  const ids = Array.from(new Set(lines.map((l) => l.itemId).filter((v): v is string => Boolean(v))));
+  if (!ids.length) return;
+  const [sys] = await db.select().from(activeSystem).where(eq(activeSystem.id, 1));
+  if ((sys?.systemId ?? 'full') !== 'inventory') {
+    throw httpError(409, 'ระบบนี้ไม่ได้ใช้รายการสินค้า', 'not_inventory_system');
+  }
+  const found = await db.select().from(items).where(inArray(items.id, ids));
+  for (const id of ids) {
+    const it = found.find((f) => f.id === id);
+    if (!it) throw httpError(400, `ไม่พบรายการ ${id}`, 'unknown_item');
+    if (!it.active) throw httpError(400, `รายการ ${id} ถูกปิดใช้งานแล้ว`, 'inactive_item');
   }
 }
 
@@ -68,6 +88,7 @@ purchaseOrdersRouter.post(
     const [dup] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, input.id));
     if (dup) throw httpError(409, `มีเลขใบสั่งซื้อ ${input.id} แล้ว`, 'po_duplicate');
     await requireKnownTypes(db, input.lines);
+    await requireKnownItems(db, input.lines);
     const now = new Date();
     const [row] = await db
       .insert(purchaseOrders)

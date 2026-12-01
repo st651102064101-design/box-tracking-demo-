@@ -1,8 +1,9 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../db/client.js';
-import { activeSystem, itemFields, items } from '../db/schema.js';
+import { activeSystem, boxItems, boxes, itemFields, items } from '../db/schema.js';
+import { writeAuditLog } from '../services/audit.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { asyncHandler, httpError } from '../middleware/error.js';
 
@@ -153,5 +154,75 @@ itemsRouter.put(
       .returning();
     if (!row) throw httpError(404, 'ไม่พบรายการนี้', 'item_not_found');
     res.json(row);
+  }),
+);
+
+/** The items a box holds right now, with names and units. */
+itemsRouter.get(
+  '/boxes/:tag',
+  requirePermission('box.view'),
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const [box] = await db.select({ tag: boxes.tag }).from(boxes).where(eq(boxes.tag, req.params.tag));
+    if (!box) throw httpError(404, 'ไม่พบกล่องนี้', 'box_not_found');
+    const rows = await db
+      .select({ itemId: boxItems.itemId, qty: boxItems.qty, name: items.name, unit: items.unit })
+      .from(boxItems)
+      .innerJoin(items, eq(items.id, boxItems.itemId))
+      .where(eq(boxItems.boxTag, box.tag))
+      .orderBy(asc(items.name));
+    res.json({ tag: box.tag, items: rows });
+  }),
+);
+
+const boxContentsBody = z.object({
+  items: z
+    .array(z.object({ itemId: z.string().trim().min(1).max(40), qty: z.number().int().min(0).max(100000) }))
+    .max(200),
+});
+
+/**
+ * Replaces what a box holds. A qty of 0 takes that item out. Items must exist
+ * and be active; the change is written to the audit log.
+ */
+itemsRouter.put(
+  '/boxes/:tag',
+  requirePermission('box.update'),
+  asyncHandler(async (req, res) => {
+    const input = boxContentsBody.parse(req.body);
+    const db = getDb();
+    const tag = req.params.tag;
+    const [box] = await db.select({ tag: boxes.tag }).from(boxes).where(eq(boxes.tag, tag));
+    if (!box) throw httpError(404, 'ไม่พบกล่องนี้', 'box_not_found');
+    if (new Set(input.items.map((i) => i.itemId)).size !== input.items.length) {
+      throw httpError(400, 'รายการซ้ำในกล่องเดียวกัน', 'duplicate_item_line');
+    }
+    /* Only lines that put stock in are checked; a qty of 0 may take out an
+       item that has since been switched off. */
+    const ids = Array.from(new Set(input.items.filter((i) => i.qty > 0).map((i) => i.itemId)));
+    if (ids.length) {
+      const found = await db.select({ id: items.id, active: items.active }).from(items).where(inArray(items.id, ids));
+      const missing = ids.filter((id) => !found.some((f) => f.id === id));
+      if (missing.length) throw httpError(400, `ไม่พบรายการ ${missing.join(', ')}`, 'unknown_item');
+      const inactive = found.filter((f) => !f.active).map((f) => f.id);
+      if (inactive.length) throw httpError(400, `รายการ ${inactive.join(', ')} ถูกปิดใช้งานแล้ว`, 'inactive_item');
+    }
+    const before = await db.select({ itemId: boxItems.itemId, qty: boxItems.qty }).from(boxItems).where(eq(boxItems.boxTag, tag));
+    await db.transaction(async (tx) => {
+      await tx.delete(boxItems).where(eq(boxItems.boxTag, tag));
+      const keep = input.items.filter((i) => i.qty > 0);
+      if (keep.length) {
+        await tx.insert(boxItems).values(keep.map((i) => ({ boxTag: tag, itemId: i.itemId, qty: i.qty, updatedAt: new Date() })));
+      }
+    });
+    await writeAuditLog(db, {
+      action: 'box_items_set',
+      actor: req.user!.username,
+      itemId: tag,
+      itemName: `กล่อง ${tag}`,
+      before,
+      after: input.items.filter((i) => i.qty > 0),
+    });
+    res.json({ tag, items: input.items.filter((i) => i.qty > 0) });
   }),
 );

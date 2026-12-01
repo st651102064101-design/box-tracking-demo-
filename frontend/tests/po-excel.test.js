@@ -116,4 +116,11 @@ describe('purchase orders from Excel', () => {
     expect(res.errors).toEqual([]);
     expect(res.pos).toEqual([{ id: 'PO-7', poDate: '', supplier: '', lines: [{ boxType: 'BT-001', qty: 4 }] }]);
   });
+
+  it('in Inventory a PO line is an item name, and a new name is created with its type', () => {
+    expect(html).toContain('function poInvMode(');
+    expect(html).toContain('function poResolveItems(');
+    expect(html).toContain("apiFetch('/api/items',{method:'POST'");
+    expect(html).toContain('class="po-cat"');
+  });
 });

@@ -598,7 +598,10 @@ async function receivedAgainst(db: DB, poId: string): Promise<Map<string, number
 /** Compares this PO's lines with everything received against it so far. */
 export async function checkPo(db: DB, poId: string, justReceived: Map<string, number>): Promise<PoCheck> {
   const [po] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, poId));
-  const lines = (po.lines as { boxType: string; qty: number }[]) ?? [];
+  // Item lines are not compared with receiving yet; only box-type lines are.
+  const lines = ((po.lines as { boxType?: string; qty: number }[]) ?? []).filter(
+    (l): l is { boxType: string; qty: number } => Boolean(l.boxType),
+  );
   // Called after this batch is written, so the event log already holds it.
   const counted = await receivedAgainst(db, poId);
   const lineTypes = new Set(lines.map((l) => l.boxType));

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../src/db/client.js';
-import { activeSystem } from '../src/db/schema.js';
+import { activeSystem, boxes } from '../src/db/schema.js';
 import { auth, bootstrap, type TestCtx } from './helpers.js';
 
 let ctx: TestCtx;
@@ -83,5 +83,66 @@ describe('items (Inventory system only)', () => {
   it('keeps the active-system row it was given', async () => {
     const [row] = await getDb().select().from(activeSystem).where(eq(activeSystem.id, 1));
     expect(row.systemId).toBe('inventory');
+  });
+});
+
+describe('what a box holds (Inventory only)', () => {
+  beforeAll(async () => {
+    await getDb().insert(boxes).values({ tag: 'BOX-ITM-1', type: 'BT-ITM', value: '0', status: 'warehouse' }).onConflictDoNothing();
+  });
+
+  it('puts items in a box and reads them back with names', async () => {
+    const put = await api()
+      .put('/api/items/boxes/BOX-ITM-1')
+      .set(auth(ctx.token))
+      .send({ items: [{ itemId: 'ITM-0002', qty: 12 }, { itemId: 'ITM-0001', qty: 0 }] });
+    expect(put.status).toBe(200);
+    const got = await api().get('/api/items/boxes/BOX-ITM-1').set(auth(ctx.token));
+    expect(got.body.items).toEqual([{ itemId: 'ITM-0002', qty: 12, name: 'น้ำดื่ม', unit: '' }]);
+  });
+
+  it('replaces the contents and a qty of 0 takes an item out', async () => {
+    await api().put('/api/items/boxes/BOX-ITM-1').set(auth(ctx.token)).send({ items: [{ itemId: 'ITM-0002', qty: 0 }] });
+    const got = await api().get('/api/items/boxes/BOX-ITM-1').set(auth(ctx.token));
+    expect(got.body.items).toEqual([]);
+  });
+
+  it('refuses unknown or inactive items, and a box that does not exist', async () => {
+    expect((await api().put('/api/items/boxes/BOX-ITM-1').set(auth(ctx.token)).send({ items: [{ itemId: 'ITM-9999', qty: 1 }] })).status).toBe(400);
+    expect((await api().put('/api/items/boxes/BOX-ITM-1').set(auth(ctx.token)).send({ items: [{ itemId: 'ITM-0001', qty: 1 }] })).status).toBe(400);
+    expect((await api().put('/api/items/boxes/NO-SUCH').set(auth(ctx.token)).send({ items: [] })).status).toBe(404);
+  });
+
+  it('is closed to other systems', async () => {
+    await setSystem('full');
+    expect((await api().get('/api/items/boxes/BOX-ITM-1').set(auth(ctx.token))).status).toBe(409);
+    await setSystem('inventory');
+  });
+});
+
+describe('purchase order lines that name an item', () => {
+  it('accepts an item line in Inventory and reads it back', async () => {
+    await setSystem('inventory');
+    const res = await api()
+      .post('/api/purchase-orders')
+      .set(auth(ctx.token))
+      .send({ id: 'PO-ITM-1', supplier: 'ABC', lines: [{ itemId: 'ITM-0002', qty: 10 }] });
+    expect(res.status).toBe(201);
+    expect(res.body.lines).toEqual([{ itemId: 'ITM-0002', qty: 10 }]);
+  });
+
+  it('refuses an item line in any other system, and a line naming both', async () => {
+    await setSystem('full');
+    const other = await api()
+      .post('/api/purchase-orders')
+      .set(auth(ctx.token))
+      .send({ id: 'PO-ITM-2', lines: [{ itemId: 'ITM-0002', qty: 1 }] });
+    expect(other.status).toBe(409);
+    await setSystem('inventory');
+    const both = await api()
+      .post('/api/purchase-orders')
+      .set(auth(ctx.token))
+      .send({ id: 'PO-ITM-3', lines: [{ itemId: 'ITM-0002', boxType: 'BT-PO', qty: 1 }] });
+    expect(both.status).toBe(400);
   });
 });
