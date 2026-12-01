@@ -132,10 +132,11 @@ describe('purchase orders from Excel', () => {
   });
 
   it('master data has the item list and custom fields, hidden outside Inventory', () => {
-    expect(html).toContain('id="invItemsCard" hidden');
+    expect(html).toContain('id="stabItem" style="display:none;"');
+    expect(html).toContain('id="ssec-item"');
     expect(html).toContain('function invItemsRender(');
     expect(html).toContain("apiFetch('/api/items/fields',{method:'PUT'");
-    expect(html).toContain("card.hidden=!poInvMode();");
+    expect(html).toContain("tab.style.display=poInvMode()?'':'none';");
   });
 
   it('Inventory receive page: PO items with progress, boxes per item, draft kept in the browser', () => {
