@@ -14863,9 +14863,29 @@ function renderPOs(){
 }
 var poImportState=null;
 function poJson(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||('HTTP '+r.status));return d;});}
-function poTypeOptions(){return Object.values(S.boxtypes||{}).map(function(t){return '<option value="'+esc(t.id)+'">'+esc(t.name||t.id)+'</option>';}).join('');}
-function poLineHtml(){return '<div class="row po-line" style="gap:8px;margin-bottom:6px;"><select class="po-type" style="flex:2;">'+poTypeOptions()+'</select><input class="po-qty" type="number" min="1" value="1" style="flex:1;"></div>';}
-function poRefreshTypes(){[].forEach.call(document.querySelectorAll('#poLines .po-type'),function(s){var v=s.value;s.innerHTML=poTypeOptions();if(v)s.value=v;});}
+/* The box type is typed (or picked from suggestions). Unknown names are
+   created on save, so a line never has to wait for a separate step. */
+function poTypeDatalist(){return Object.values(S.boxtypes||{}).map(function(t){return '<option value="'+esc(t.name||t.id)+'"></option>';}).join('');}
+function poLineHtml(){return '<div class="row po-line" style="gap:8px;margin-bottom:6px;"><input class="po-type" list="poTypeList" placeholder="พิมพ์ชื่อประเภทกล่อง" autocomplete="off" style="flex:2;"><input class="po-qty" type="number" min="1" value="1" style="flex:1;"></div>';}
+function poRefreshTypes(){var dl=$('#poTypeList');if(dl)dl.innerHTML=poTypeDatalist();}
+/* Turns the typed names into box-type ids, creating the ones not on file. */
+function poResolveTypes(typed){
+  var byName={};Object.values(S.boxtypes||{}).forEach(function(t){byName[String(t.id).toLowerCase()]=t.id;byName[String(t.name||'').trim().toLowerCase()]=t.id;});
+  var json=poJson;
+  var resolved=typed.map(function(t){return {text:t.text,boxType:byName[t.text.toLowerCase()]||null,qty:t.qty};});
+  var names=[];resolved.forEach(function(r){if(!r.boxType&&names.indexOf(r.text.toLowerCase())<0)names.push(r.text.toLowerCase());});
+  return names.reduce(function(chain,key){return chain.then(function(){
+    var name=resolved.filter(function(r){return r.text.toLowerCase()===key;})[0].text;
+    return apiFetch('/api/masters/next-id?kind=boxtype',{headers:authHeaders()}).then(json).then(function(n){
+      var type={id:n.id,name:name,unit:'ใบ'};
+      return apiFetch('/api/masters/box-types',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(type)}).then(json).then(function(){
+        S.boxtypes[type.id]=type;resolved.forEach(function(r){if(!r.boxType&&r.text.toLowerCase()===key)r.boxType=type.id;});
+      });
+    });
+  });},Promise.resolve()).then(function(){
+    return resolved.map(function(r){return {boxType:r.boxType,qty:r.qty};});
+  });
+}
 /* A box type that is not on file yet is created right here, so the PO form
    keeps what was typed and nothing has to be re-entered. */
 function poAddType(){
@@ -14876,7 +14896,7 @@ function poAddType(){
     var type={id:n.id,name:name,unit:'ใบ'};if(dim)type.dim=dim;
     return apiFetch('/api/masters/box-types',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(type)}).then(poJson).then(function(){
       S.boxtypes[type.id]=type;poRefreshTypes();
-      var rows=document.querySelectorAll('#poLines .po-type');if(rows.length)rows[rows.length-1].value=type.id;
+      var rows=document.querySelectorAll('#poLines .po-type');if(rows.length)rows[rows.length-1].value=type.name;
       setv('poNtName','');setv('poNtDim','');$('#poError').innerHTML='';
       if(typeof syncNow==='function')syncNow();
     });
@@ -14978,6 +14998,7 @@ function openNewPO(){
     +'<div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn ghost" id="poImportGo" disabled>นำเข้า</button><button class="btn accent" id="poSave">บันทึก PO</button></div>');
   var sheet=$('#modalSheet');if(sheet)sheet.style.width='640px';
   $('#poLines').innerHTML=poLineHtml();
+  $('#poLines').insertAdjacentHTML('beforebegin','<datalist id="poTypeList">'+poTypeDatalist()+'</datalist>');
   $('#poAddLine').onclick=function(){$('#poLines').insertAdjacentHTML('beforeend',poLineHtml());};
   $('#poNtAdd').onclick=poAddType;
   $('#poTemplate').onclick=poDownloadTemplate;
@@ -14985,12 +15006,15 @@ function openNewPO(){
   $('#poImportFile').onchange=function(){var f=this.files[0];this.value='';if(f)poReadFile(f);};
   $('#poImportGo').onclick=poRunImport;
   $('#poSave').onclick=function(){
-    var lines=[].map.call(document.querySelectorAll('#poLines .po-line'),function(r){return {boxType:r.querySelector('.po-type').value,qty:Number(r.querySelector('.po-qty').value)};});
-    var body={id:val('poId').trim(),supplier:val('poSupplier').trim(),poDate:val('poDate')||undefined,lines:lines};
-    apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)})
-      .then(poJson)
+    var typed=[].map.call(document.querySelectorAll('#poLines .po-line'),function(r){return {text:r.querySelector('.po-type').value.trim(),qty:Number(r.querySelector('.po-qty').value)};});
+    if(typed.some(function(t){return !t.text;})){$('#poError').innerHTML='<div class="banner bad">กรอกชื่อประเภทกล่องทุกรายการ</div>';return;}
+    var btn=$('#poSave');btn.disabled=true;
+    poResolveTypes(typed).then(function(lines){
+      var body={id:val('poId').trim(),supplier:val('poSupplier').trim(),poDate:val('poDate')||undefined,lines:lines};
+      return apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)});
+    }).then(poJson)
       .then(function(d){closeModal();toast('สร้าง PO แล้ว',d.id,'ok');return loadPOs().then(function(){setv('rcvPO',d.id);renderPOs();});})
-      .catch(function(e){$('#poError').innerHTML='<div class="banner bad">'+esc(e.message)+'</div>';});
+      .catch(function(e){btn.disabled=false;$('#poError').innerHTML='<div class="banner bad">'+esc(e.message)+'</div>';});
   };
 }
 function closePO(){

@@ -72,4 +72,10 @@ describe('purchase orders from Excel', () => {
     expect(ctx.poParseWorkbook(workbook(ctx, [['a', 'b'], [1, 2]])).error).toContain('เลขที่ PO');
     expect(ctx.poParseWorkbook(workbook(ctx, [['เลขที่ PO', 'x'], ['PO-1', 'y']])).error).toContain('ประเภทกล่อง');
   });
+
+  it('a PO line takes a typed box-type name, not a fixed list', () => {
+    expect(html).toContain('list="poTypeList"');
+    expect(html).not.toContain('<select class="po-type"');
+    expect(html).toContain('function poResolveTypes(');
+  });
 });
