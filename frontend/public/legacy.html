@@ -15581,8 +15581,8 @@ function pqSave(){
   var typed=[],bad='';
   [].forEach.call(document.querySelectorAll('#pqLines .pq-line'),function(r){
     var text=r.querySelector('.pq-name').value.trim(),q=r.querySelector('.pq-qty').value.trim(),qty=Number(q);
-    if(!text&&!q)return;
-    if(!text){bad='มีแถวที่ยังไม่ได้ใส่ชื่อสินค้า';return;}
+    /* A row without a name is the empty one left for the next item; skip it. */
+    if(!text)return;
     if(!(qty>0)||Math.floor(qty)!==qty){bad='ใส่จำนวนของ "'+text+'" เป็นจำนวนเต็ม';return;}
     var same=typed.filter(function(t){return t.text.toLowerCase()===text.toLowerCase();})[0];
     if(same)same.qty+=qty;else typed.push({text:text,cat:'',qty:qty});
