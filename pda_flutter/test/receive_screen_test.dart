@@ -322,6 +322,7 @@ void main() {
     await tester.pump();
 
     expect(api.created, ['ยาพารา']);
+    expect(api.calls.single['poId'], startsWith('PO-'));
     expect(api.boxItems.single, {
       'tag': 'box-031',
       'items': [{'itemId': 'ITM-0001', 'qty': 1}],

@@ -801,6 +801,32 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Inventory: a new purchase order for one receive, with one line for
+  /// [itemName] and [qty] boxes. Returns its id (PO-yyyymmdd-hhmmss).
+  Future<String> openReceivePo({
+    required String supplier,
+    required String itemName,
+    required int qty,
+  }) async {
+    final itemId = await itemIdFor(itemName);
+    final now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final date = '${now.year}-${two(now.month)}-${two(now.day)}';
+    final id =
+        'PO-${now.year}${two(now.month)}${two(now.day)}-${two(now.hour)}${two(now.minute)}${two(now.second)}';
+    await api.createPurchaseOrder({
+      'id': id,
+      'supplier': supplier,
+      'poDate': date,
+      'poTime': '${two(now.hour)}:${two(now.minute)}',
+      'requestedBy': user,
+      'lines': [
+        {'itemId': itemId, 'qty': qty},
+      ],
+    });
+    return id;
+  }
+
   /// The item id for [name]; a name not on file is created with [category].
   Future<String> itemIdFor(String name, {String category = ''}) async {
     final key = name.trim().toLowerCase();

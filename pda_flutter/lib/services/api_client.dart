@@ -341,6 +341,20 @@ class ApiClient {
         headers: _headers, body: jsonEncode({'items': items})));
   }
 
+  /// POST /api/purchase-orders — a new order; returns the saved order.
+  Future<Map<String, dynamic>> createPurchaseOrder(
+      Map<String, dynamic> body) async {
+    return await _send(() => http.post(_u('/api/purchase-orders'),
+        headers: _headers, body: jsonEncode(body))) as Map<String, dynamic>;
+  }
+
+  /// POST /api/purchase-orders/:id/close.
+  Future<void> closePurchaseOrder(String id) async {
+    await _send(() => http.post(
+        _u('/api/purchase-orders/${Uri.encodeComponent(id)}/close'),
+        headers: _headers));
+  }
+
   /// Creates a box type under the next free BT- code and returns it.
   Future<Map<String, dynamic>> createBoxType(
       {required String name, String dim = ''}) async {

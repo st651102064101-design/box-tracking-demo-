@@ -127,7 +127,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     if ((tags.isEmpty && items.isEmpty) || _saving) return;
     final newTags = tags.where((t) => c.S?.box(t) == null).toList();
     final itemQty = int.tryParse(_itemQty.text.trim()) ?? 1;
-    if (c.inventoryMode && newTags.isNotEmpty && _itemName.text.trim().isEmpty) {
+    if (c.inventoryMode && (tags.isNotEmpty || items.isNotEmpty) && _itemName.text.trim().isEmpty) {
       setState(() => _error = 'เลือกรายการที่อยู่ในกล่องใหม่ก่อน');
       return;
     }
@@ -143,7 +143,18 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
       _error = null;
       _poResult = null;
     });
+    // Inventory: every receive gets its own purchase order, made here and
+    // closed once the boxes are in. The order needs the network, so an
+    // Inventory receive is never parked in the outbox without one.
+    String? receivePo;
     try {
+      if (c.inventoryMode) {
+        receivePo = await c.openReceivePo(
+          supplier: _supplier.text.trim(),
+          itemName: _itemName.text.trim(),
+          qty: tags.length + items.length,
+        );
+      }
       final r = await c.api.gateReceive(
         tags: tags,
         items: items,
@@ -152,7 +163,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
         supplier: _supplier.text.trim(),
         employeeId: c.emp?.id,
         recorder: c.emp?.name,
-        poId: _poId,
+        poId: c.inventoryMode ? receivePo : _poId,
       );
       if (mounted) {
         setState(() =>
@@ -181,6 +192,13 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
               ResultKind.warn);
         }
       }
+      if (receivePo != null) {
+        try {
+          await c.api.closePurchaseOrder(receivePo);
+        } catch (_) {
+          // The boxes are in; a PO that stays open is closed on the web.
+        }
+      }
       c.clearReceiveCodes();
       unawaited(c.refresh());
     } catch (e) {
@@ -188,6 +206,8 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
       // of being lost. A refusal from the server is shown, not queued.
       if (e is ApiException) {
         if (mounted) setState(() => _error = e.message);
+      } else if (c.inventoryMode) {
+        if (mounted) setState(() => _error = 'ต้องเชื่อมต่อเครือข่ายเพื่อสร้างใบสั่งซื้อก่อนรับเข้า');
       } else {
         c.queueReceive(
           tags: tags,

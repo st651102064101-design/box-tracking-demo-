@@ -20,6 +20,12 @@ class FakeApi extends ApiClient {
   Future<String> activeSystemId() async => 'full';
   @override
   Future<List<Map<String, dynamic>>> listItems() async => [];
+  @override
+  Future<Map<String, dynamic>> createPurchaseOrder(
+          Map<String, dynamic> body) async =>
+      {...body, 'status': 'open'};
+  @override
+  Future<void> closePurchaseOrder(String id) async {}
 
   Map<String, dynamic> state = {};
   final List<Map<String, dynamic>> gateInCalls = [];
