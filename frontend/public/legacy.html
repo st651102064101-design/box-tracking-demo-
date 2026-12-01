@@ -15369,7 +15369,11 @@ function irRestoreDraft(){
   try{
     var raw=localStorage.getItem(IR_DRAFT);if(!raw)return;
     var d=JSON.parse(raw);irRows=(d.rows||[]).map(function(r){r.extra=r.extra||0;r.tags=r.tags||[];return r;});irNoPo=!!d.noPo;
-    if(d.po)irPoLoad(d.po).catch(function(){irRender();});
+    /* A draft only comes back for a PO that is still open. */
+    if(d.po)apiFetch('/api/purchase-orders/'+encodeURIComponent(d.po),{headers:authHeaders()}).then(poJson).then(function(po){
+      if(po.status==='open')return irPoLoad(d.po);
+      irRows=irRows.filter(function(r){return irCount(r)>0;});irPo=null;irRender();
+    }).catch(function(){irRender();});
   }catch(e){}
 }
 (function(){
