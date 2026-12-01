@@ -3342,7 +3342,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
   <div class="card reveal" style="padding:20px;">
     <div class="grid g2">
       <div class="field"><label>ประตูที่รับของ</label><select id="rcvGate"></select></div>
-      <div class="field"><label>ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)</label><select id="rcvType"></select></div>
+      <div class="field"><label>ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)</label><div class="row" style="gap:8px;flex-wrap:nowrap;"><select id="rcvType" style="flex:1;min-width:0;"></select><button type="button" class="btn ghost sm" id="btnRcvNewType">+ ประเภทใหม่</button></div></div>
     </div>
     <div class="field"><label>ซัพพลายเออร์ (ถ้ามี)</label><input id="rcvSupplier" autocomplete="off"></div>
     <div class="field"><label>บาร์โค้ด</label>
@@ -14827,10 +14827,31 @@ function renderReceive(){
 }
 function rcvAdd(value){
   var raw=(typeof value==='string'?value:val('rcvScan')).trim();if(!raw)return;
-  var known=resolveTag(raw),code=S.boxes[known]?known:raw.toUpperCase();
-  if(rcvCodes.indexOf(code)<0)rcvCodes.push(code);
+  var known=resolveTag(raw),code=S.boxes[known]?known:raw;
+  if(!rcvCodes.some(function(c){return c.toUpperCase()===code.toUpperCase();}))rcvCodes.push(code);
   setv('rcvScan','');$('#rcvResult').innerHTML='';renderReceive();$('#rcvScan').focus();
 }
+/* A box type that is not on file yet: created here, then selected. */
+function rcvNewType(){
+  openModal('<div class="mhead"><h3>ประเภทกล่องใหม่</h3><button class="x" data-close>'+IC('close')+'</button></div>'
+    +'<div class="mbody"><div class="field"><label>ชื่อประเภท</label><input id="ntName" autocomplete="off"></div>'
+    +'<div class="field"><label>ขนาด ซม. กว้างxยาวxสูง (ถ้ามี)</label><input id="ntDim" placeholder="60x40x32" autocomplete="off"></div>'
+    +'<div id="ntError"></div></div>'
+    +'<div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn accent" id="ntSave">บันทึกประเภท</button></div>');
+  $('#ntSave').onclick=function(){
+    var name=val('ntName').trim(),dim=val('ntDim').trim(),btn=$('#ntSave');
+    if(!name){$('#ntError').innerHTML='<div class="banner bad">กรอกชื่อประเภท</div>';return;}
+    btn.disabled=true;
+    var json=function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||('HTTP '+r.status));return d;});};
+    apiFetch('/api/masters/next-id?kind=boxtype',{headers:authHeaders()}).then(json).then(function(n){
+      var type={id:n.id,name:name,unit:'ใบ'};if(dim)type.dim=dim;
+      return apiFetch('/api/masters/box-types',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(type)}).then(json).then(function(){
+        S.boxtypes[type.id]=type;closeModal();renderReceive();setv('rcvType',type.id);syncNow();
+      });
+    }).catch(function(e){btn.disabled=false;$('#ntError').innerHTML='<div class="banner bad">'+esc(e.message)+'</div>';});
+  };
+}
+$('#btnRcvNewType').onclick=rcvNewType;
 function rcvSave(){
   var btn=$('#btnRcvSave');if(!rcvCodes.length||btn.disabled)return;
   btn.disabled=true;
@@ -24041,6 +24062,7 @@ document.addEventListener('change',function(e){
   (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})({"ติดตามกล่องนี้": "Track this box", "ตีกล่องหาย": "Mark as lost", "ล้างตัวกรอง": "Clear filters", "ยังไม่มีรายการทั้งหมด": "No records yet", "ประวัติ RFID / LPR": "Movement history", "ข้อมูลกล่อง": "Box info"});
   (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})({"พิมพ์บาร์โค้ดป้ายตำแหน่งนี้":"Print this location's barcode label","แก้ไขแร็ค":"Edit rack","พิมพ์":"Print","ไม่มีตำแหน่งให้พิมพ์":"No locations to print","ชั้นวางกล่อง":"Box shelving","พิมพ์ป้ายทั้งแร็คนี้":"Print labels for this rack","บาร์โค้ดตำแหน่ง":"Location barcode","แก้ไขตำแหน่ง":"Edit position","ลากเพื่อหมุน · เลื่อนเพื่อซูม · คลิกช่องเพื่อดูและพิมพ์บาร์โค้ด":"Drag to rotate · scroll to zoom · click a slot to view and print its barcode","มุมมองภายในคลัง":"Inside the warehouse"});
   (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})({"รับเข้า": "Receive", "ของใหม่": "New goods", "รับเข้าคลัง": "Receive into warehouse", "ยิงหรือพิมพ์บาร์โค้ดของใหม่ บาร์โค้ดที่ยังไม่มีในระบบจะลงทะเบียนให้ แล้วเข้าคลังรอจัดเก็บ ของที่ลูกค้าส่งกลับให้ใช้หน้ารับคืน": "Scan or type the barcodes of new goods. Unknown barcodes are registered, then taken into the warehouse to await putaway. Use Return for goods customers send back", "ประตูที่รับของ": "Receiving gate", "ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)": "Box type (for new barcodes)", "ซัพพลายเออร์ (ถ้ามี)": "Supplier (optional)", "ยิงบาร์โค้ด แล้วกด Enter": "Scan a barcode, then press Enter", "ยืนยันรับเข้า": "Confirm receive", "รายการรับเข้า ·": "To receive ·", "กล่องใหม่": "New box", "มีในระบบแล้ว": "Already on file", "รับคืน": "Return", "· มีในระบบแล้ว": "· Already on file", "· กล่องใหม่": "· New box", "ล้างรายการ": "Clear list", "เอาออก": "Remove"});
+  (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})({"+ ประเภทใหม่": "+ New type", "ประเภทกล่องใหม่": "New box type", "ขนาด ซม. กว้างxยาวxสูง (ถ้ามี)": "Size in cm, WxLxH (optional)", "กรอกชื่อประเภท": "Enter a type name", "ชื่อประเภท": "Type name", "บันทึกประเภท": "Save type"});
   var EXACT_KEYS = Object.keys(EXACT).sort(function(a,b){return b.length-a.length;});
   var FRAG_KEYS  = Object.keys(FRAG).sort(function(a,b){return b.length-a.length;});
 

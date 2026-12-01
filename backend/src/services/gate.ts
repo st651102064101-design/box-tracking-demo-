@@ -570,9 +570,9 @@ export interface GateReceiveInput {
 }
 
 /** What a barcode for a brand-new box may look like. */
-const NEW_TAG = /^[A-Z0-9][A-Z0-9._-]{1,63}$/;
+const NEW_TAG = /^[A-Z0-9][A-Z0-9._-]{1,63}$/i;
 /** A long run of hex is a raw EPC read, not a barcode someone printed. */
-const RAW_EPC = /^[0-9A-F]{16,}$/;
+const RAW_EPC = /^[0-9A-F]{16,}$/i;
 
 /**
  * Receive new goods: boxes that have never been in the warehouse. A barcode
@@ -600,7 +600,8 @@ async function receiveNew(db: DB, input: GateReceiveInput) {
 
   const pending = new Set<string>();
   const notNew: string[] = [];
-  const fresh = new Set<string>();
+  /* Upper-cased key -> the code as scanned, so case never makes a second box. */
+  const fresh = new Map<string, string>();
   const rejected: string[] = [];
   const take = (tag: string, status: string) => {
     if (status === 'pending') pending.add(tag);
@@ -610,11 +611,12 @@ async function receiveNew(db: DB, input: GateReceiveInput) {
   for (const code of missing) {
     /* A text EPC carries the barcode; a numeric one carries nothing to name a box by. */
     const decoded = epcTagCandidates(code)[0];
-    const tag = (decoded ?? code).toUpperCase();
-    const known = byUpper.get(tag);
+    const tag = decoded ?? code;
+    const key = tag.toUpperCase();
+    const known = byUpper.get(key);
     if (known) take(known.tag, known.status);
-    else if (!NEW_TAG.test(tag) || (!decoded && RAW_EPC.test(tag)) || shelfCodes.has(tag)) rejected.push(code);
-    else fresh.add(tag);
+    else if (!NEW_TAG.test(tag) || (!decoded && RAW_EPC.test(tag)) || shelfCodes.has(key)) rejected.push(code);
+    else if (!fresh.has(key)) fresh.set(key, tag);
   }
   if (notNew.length) {
     throw httpError(409, `รับเข้าไม่ได้: ${[...new Set(notNew)].join(', ')} ไม่ใช่ของใหม่ — ถ้าลูกค้าส่งคืนให้ใช้เมนูรับคืน`, 'not_new_box');
@@ -650,7 +652,7 @@ async function receiveNew(db: DB, input: GateReceiveInput) {
       received.push(tag);
     };
 
-    for (const tag of fresh) {
+    for (const tag of fresh.values()) {
       const value = type!.value == null ? null : Number(type!.value);
       const geometry = boxGeometryValues({}, { ...(type!.data as Record<string, unknown>), dim: type!.dim, name: type!.name }, null);
       const history = [{ dir: 'reg', ts, recorder }, entry];
@@ -685,12 +687,12 @@ async function receiveNew(db: DB, input: GateReceiveInput) {
     }
   });
 
-  for (const tag of fresh) {
+  for (const tag of fresh.values()) {
     await writeAuditLog(db, {
       action: 'CREATE', actor: input.actor, itemId: tag, itemName: type!.name ?? tag,
       before: null, after: { tag, type: type!.id, status: 'warehouse', ...(supplier ? { supplier } : {}) },
     });
   }
   await clearPending(db, gate, received);
-  return { ok: true, received, created: [...fresh], rejected, count: received.length };
+  return { ok: true, received, created: [...fresh.values()], rejected, count: received.length };
 }

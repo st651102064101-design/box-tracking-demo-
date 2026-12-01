@@ -28,9 +28,9 @@ describe('receiving new boxes', () => {
   it('registers an unknown barcode and takes it in, awaiting putaway', async () => {
     const res = await send('receive', { tags: ['new-001', 'PEND-1'], boxType: 'BT-R', supplier: 'ACME' });
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ count: 2, created: ['NEW-001'], rejected: [] });
+    expect(res.body).toMatchObject({ count: 2, created: ['new-001'], rejected: [] });
 
-    const made = await row('NEW-001');
+    const made = await row('new-001');
     expect(made).toMatchObject({ status: 'warehouse', type: 'BT-R', labeled: true, slotId: null });
     expect(made.location).toMatchObject({ wh: 'WH-R', zone: '', rack: '' });
     expect((made.data as any).history.at(-1)).toMatchObject({ dir: 'in-new', supplier: 'ACME', wh: 'WH-R' });
@@ -40,7 +40,7 @@ describe('receiving new boxes', () => {
   });
 
   it('does not duplicate a box that differs only by letter case', async () => {
-    const res = await send('receive', { tags: ['New-001'], boxType: 'BT-R' });
+    const res = await send('receive', { tags: ['NEW-001'], boxType: 'BT-R' });
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('not_new_box');
   });

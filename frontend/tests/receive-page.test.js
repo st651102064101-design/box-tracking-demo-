@@ -28,4 +28,9 @@ describe('receive is its own page, apart from returns', () => {
   it('turns a never-received box away from the return screen', () => {
     expect(html).toMatch(/b\.status==='pending'&&window\.Systems\.allowsTab\(currentSystem\(\),'receive'\)/);
   });
+
+  it('can create a box type without leaving the page', () => {
+    expect(html).toContain('id="btnRcvNewType"');
+    expect(html).toContain("apiFetch('/api/masters/box-types'");
+  });
 });
