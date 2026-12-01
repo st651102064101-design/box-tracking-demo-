@@ -33,4 +33,10 @@ describe('receive is its own page, apart from returns', () => {
     expect(html).toContain('id="btnRcvNewType"');
     expect(html).toContain("apiFetch('/api/masters/box-types'");
   });
+
+  it('offers purchase orders on the receive page', () => {
+    expect(html).toContain('id="rcvPO"');
+    expect(html).toContain("apiFetch('/api/purchase-orders'");
+    expect(html).toContain("apiFetch('/api/purchase-orders/'");
+  });
 });

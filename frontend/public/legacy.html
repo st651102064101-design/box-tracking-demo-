@@ -2400,7 +2400,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 <script src="/legacy-sync.js"></script>
 <script src="/pda-device.js?v=20261127-1"></script>
 <script src="/overdue.js?v=20261126"></script>
-<script src="/systems.js?v=20261201-1"></script>
+<script src="/systems.js?v=20261201-2"></script>
 <script src="/gate-view.js?v=20261127-7"></script>
 <script src="/loc-labels.js?v=20261130-1"></script>
 <script src="/readiness.js?v=20261130-5"></script>
@@ -3338,6 +3338,13 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
     <div class="eyebrow reveal">ของใหม่</div>
     <h1 class="h-title reveal d1">รับเข้าคลัง</h1>
     <p class="h-sub reveal d2">ยิงหรือพิมพ์บาร์โค้ดของใหม่ บาร์โค้ดที่ยังไม่มีในระบบจะลงทะเบียนให้ แล้วเข้าคลังรอจัดเก็บ ของที่ลูกค้าส่งกลับให้ใช้หน้ารับคืน</p>
+  </div>
+  <div class="card reveal" style="padding:20px;margin-bottom:14px;">
+    <div class="field"><label>ใบสั่งซื้อ (PO) — ไม่บังคับ</label>
+      <div class="row" style="gap:8px;flex-wrap:nowrap;"><select id="rcvPO" style="flex:1;min-width:0;"></select>
+        <button type="button" class="btn ghost sm" id="btnPONew">+ สร้าง PO</button>
+        <button type="button" class="btn ghost sm" id="btnPOClose">ปิด PO</button></div></div>
+    <div id="poList" class="muted small" style="margin-top:6px;"></div>
   </div>
   <div class="card reveal" style="padding:20px;">
     <div class="grid g2">
@@ -6932,7 +6939,7 @@ function switchTab(name){
   if(tab&&!motionRan)$all('.reveal',tab).forEach(function(el){el.classList.add('in');});
   if(name==='gateout'){setTimeout(function(){if(requireGateSetup('out'))return;if(requireCustomerSetup())return;var r=$('#outRecorder');if(r&&!r.value)r.value=USER;refreshGateDisplays();if(enteringGateOut){applyGateOutEntryMode(uiPrefGet('gateOutMode','manual'),false);}},300);}
   if(name==='gatein'){setTimeout(function(){if(requireGateSetup('in'))return;applyGateInEntryMode(uiPrefGet('gateInEntryMode','manual'),false);var r=$('#inRecorder');if(r&&!r.value)r.value=USER;refreshGateDisplays();},300);}
-  if(name==='receive'){renderReceive();setTimeout(function(){var s=$('#rcvScan');if(s)s.focus();},200);}
+  if(name==='receive'){renderReceive();loadPOs();setTimeout(function(){var s=$('#rcvScan');if(s)s.focus();},200);}
   if(name==='inventory'){setTimeout(function(){var s=$('#schInv');if(s)s.focus();},300);}
   if(name==='track'){setTimeout(function(){$('#scanTrack').focus();},300);}
   if(name==='overview'){restoreReportsPanelState();}
@@ -14814,6 +14821,54 @@ window.scanIn=scanIn;
 /* ── รับเข้า: new goods. The server registers unknown barcodes; boxes that are
    out or already in stock are refused there. ── */
 var rcvCodes=[];
+/* Purchase orders: what a supplier should deliver. Kept on the server; the
+   receive check against them is the next step. */
+var poOpen=[];
+function loadPOs(){
+  return apiFetch('/api/purchase-orders?status=open',{headers:authHeaders()}).then(function(r){return r.ok?r.json():{items:[]};})
+    .then(function(d){poOpen=(d&&d.items)||[];renderPOs();}).catch(function(){});
+}
+function renderPOs(){
+  var sel=$('#rcvPO');if(!sel)return;var keep=sel.value;
+  sel.innerHTML='<option value="">— ไม่อ้าง PO —</option>'+poOpen.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.id)+' · '+esc(p.supplier||'-')+'</option>';}).join('');
+  if(keep)sel.value=keep;
+  var cur=poOpen.find(function(p){return p.id===sel.value;});
+  $('#poList').innerHTML=cur?cur.lines.map(function(l){return esc(typeName(l.boxType))+' × '+l.qty;}).join(' · '):(poOpen.length?'เลือก PO เพื่อดูรายการที่สั่ง':'ยังไม่มี PO ที่เปิดอยู่');
+}
+function openNewPO(){
+  var types=Object.values(S.boxtypes||{});
+  openModal('<div class="mhead"><h3>สร้างใบสั่งซื้อ</h3><button class="x" data-close>'+IC('close')+'</button></div>'
+    +'<div class="mbody"><div class="grid g2"><div class="field"><label>เลขที่ PO</label><input id="poId" autocomplete="off"></div>'
+    +'<div class="field"><label>วันที่</label><input id="poDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div></div>'
+    +'<div class="field"><label>ผู้ขาย</label><input id="poSupplier" autocomplete="off"></div>'
+    +'<div class="field"><label>รายการที่สั่ง</label><div id="poLines"></div><button type="button" class="btn ghost sm" id="poAddLine">+ เพิ่มรายการ</button></div>'
+    +'<div id="poError"></div></div>'
+    +'<div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn accent" id="poSave">บันทึก PO</button></div>');
+  var sheet=$('#modalSheet');if(sheet)sheet.style.width='640px';
+  var lineHtml=function(){return '<div class="row po-line" style="gap:8px;margin-bottom:6px;"><select class="po-type" style="flex:2;">'+types.map(function(t){return '<option value="'+esc(t.id)+'">'+esc(t.name||t.id)+'</option>';}).join('')+'</select><input class="po-qty" type="number" min="1" value="1" style="flex:1;"></div>';};
+  $('#poLines').innerHTML=lineHtml();
+  $('#poAddLine').onclick=function(){$('#poLines').insertAdjacentHTML('beforeend',lineHtml());};
+  $('#poSave').onclick=function(){
+    var lines=[].map.call(document.querySelectorAll('#poLines .po-line'),function(r){return {boxType:r.querySelector('.po-type').value,qty:Number(r.querySelector('.po-qty').value)};});
+    var body={id:val('poId').trim(),supplier:val('poSupplier').trim(),poDate:val('poDate')||undefined,lines:lines};
+    apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||('HTTP '+r.status));return d;});})
+      .then(function(d){closeModal();toast('สร้าง PO แล้ว',d.id,'ok');return loadPOs().then(function(){setv('rcvPO',d.id);renderPOs();});})
+      .catch(function(e){$('#poError').innerHTML='<div class="banner bad">'+esc(e.message)+'</div>';});
+  };
+}
+function closePO(){
+  var id=val('rcvPO');if(!id)return toast('เลือก PO ก่อน',null,'err');
+  apiFetch('/api/purchase-orders/'+encodeURIComponent(id)+'/close',{method:'POST',headers:authHeaders()})
+    .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||('HTTP '+r.status));return d;});})
+    .then(function(){toast('ปิด PO แล้ว',id,'ok');return loadPOs();})
+    .catch(function(e){toast('ปิด PO ไม่สำเร็จ',e.message,'err');});
+}
+$('#btnPONew').onclick=openNewPO;
+$('#btnPOClose').onclick=closePO;
+$('#rcvPO').addEventListener('change',renderPOs);
+window.openNewPO=openNewPO;window.closePO=closePO;
+
 function renderReceive(){
   var gates=allGateNums(),g=$('#rcvGate'),t=$('#rcvType');if(!g||!t)return;
   var keepG=g.value,keepT=t.value;
@@ -24063,6 +24118,7 @@ document.addEventListener('change',function(e){
   (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})({"พิมพ์บาร์โค้ดป้ายตำแหน่งนี้":"Print this location's barcode label","แก้ไขแร็ค":"Edit rack","พิมพ์":"Print","ไม่มีตำแหน่งให้พิมพ์":"No locations to print","ชั้นวางกล่อง":"Box shelving","พิมพ์ป้ายทั้งแร็คนี้":"Print labels for this rack","บาร์โค้ดตำแหน่ง":"Location barcode","แก้ไขตำแหน่ง":"Edit position","ลากเพื่อหมุน · เลื่อนเพื่อซูม · คลิกช่องเพื่อดูและพิมพ์บาร์โค้ด":"Drag to rotate · scroll to zoom · click a slot to view and print its barcode","มุมมองภายในคลัง":"Inside the warehouse"});
   (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})({"รับเข้า": "Receive", "ของใหม่": "New goods", "รับเข้าคลัง": "Receive into warehouse", "ยิงหรือพิมพ์บาร์โค้ดของใหม่ บาร์โค้ดที่ยังไม่มีในระบบจะลงทะเบียนให้ แล้วเข้าคลังรอจัดเก็บ ของที่ลูกค้าส่งกลับให้ใช้หน้ารับคืน": "Scan or type the barcodes of new goods. Unknown barcodes are registered, then taken into the warehouse to await putaway. Use Return for goods customers send back", "ประตูที่รับของ": "Receiving gate", "ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)": "Box type (for new barcodes)", "ซัพพลายเออร์ (ถ้ามี)": "Supplier (optional)", "ยิงบาร์โค้ด แล้วกด Enter": "Scan a barcode, then press Enter", "ยืนยันรับเข้า": "Confirm receive", "รายการรับเข้า ·": "To receive ·", "กล่องใหม่": "New box", "มีในระบบแล้ว": "Already on file", "รับคืน": "Return", "· มีในระบบแล้ว": "· Already on file", "· กล่องใหม่": "· New box", "ล้างรายการ": "Clear list", "เอาออก": "Remove"});
   (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})({"+ ประเภทใหม่": "+ New type", "ประเภทกล่องใหม่": "New box type", "ขนาด ซม. กว้างxยาวxสูง (ถ้ามี)": "Size in cm, WxLxH (optional)", "กรอกชื่อประเภท": "Enter a type name", "ชื่อประเภท": "Type name", "บันทึกประเภท": "Save type"});
+  (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})({"ใบสั่งซื้อ (PO) — ไม่บังคับ": "Purchase order (PO) — optional", "+ สร้าง PO": "+ New PO", "ปิด PO": "Close PO", "สร้างใบสั่งซื้อ": "New purchase order", "เลขที่ PO": "PO number", "ผู้ขาย": "Supplier", "รายการที่สั่ง": "Lines ordered", "+ เพิ่มรายการ": "+ Add line", "บันทึก PO": "Save PO", "ยังไม่มี PO ที่เปิดอยู่": "No open PO yet", "เลือก PO เพื่อดูรายการที่สั่ง": "Choose a PO to see its lines", "— ไม่อ้าง PO —": "— No PO —", "ไม่บังคับ": "optional"});
   var EXACT_KEYS = Object.keys(EXACT).sort(function(a,b){return b.length-a.length;});
   var FRAG_KEYS  = Object.keys(FRAG).sort(function(a,b){return b.length-a.length;});
 
