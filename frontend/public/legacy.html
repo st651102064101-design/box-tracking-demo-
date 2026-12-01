@@ -14924,9 +14924,12 @@ function poAddType(){
     });
   }).catch(function(e){$('#poError').innerHTML='<div class="banner bad">'+esc(e.message)+'</div>';}).then(function(){btn.disabled=false;});
 }
-/* Excel columns, matched by header text (Thai or English). */
+/* Excel columns, matched by header text (Thai or English) to suggest the
+   mapping; the user can change any of them on screen. */
 var PO_HEAD={id:/^(เลขที่\s*po|เลขที่ใบสั่งซื้อ|po\s*(no\.?|number|id)?)$/i,date:/^(วันที่|po\s*date|date)$/i,supplier:/^(ผู้ขาย|ซัพพลายเออร์|supplier)$/i,type:/^(ประเภทกล่อง|ประเภท|box\s*type|type)$/i,qty:/^(จำนวน|qty|quantity)$/i};
+var PO_FIELDS=[{key:'id',label:'เลขที่ PO',req:true},{key:'type',label:'ประเภทกล่อง',req:true},{key:'qty',label:'จำนวน',req:true},{key:'date',label:'วันที่',req:false},{key:'supplier',label:'ผู้ขาย',req:false}];
 function poFindCol(head,key){for(var i=0;i<head.length;i++){if(PO_HEAD[key].test(String(head[i]||'').trim()))return i;}return -1;}
+function poGuessMap(head){var m={};PO_FIELDS.forEach(function(f){m[f.key]=poFindCol(head,f.key);});return m;}
 function poCellDate(v){
   if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
   var s=String(v||'').trim();if(!s)return '';
@@ -14934,15 +14937,12 @@ function poCellDate(v){
   m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
   return '';
 }
-/* One row per PO line. Rows with the same PO number make one PO; the same
-   box type twice on a PO adds up. Returns {pos, errors} or {error}. */
-function poParseWorkbook(wb){
-  var ws=wb.Sheets[wb.SheetNames[0]];
-  var rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true,blankrows:false});
-  var h=rows.findIndex(function(r){return poFindCol(r,'id')>=0;});
-  if(h<0)return {error:'ไม่พบคอลัมน์ "เลขที่ PO" ในไฟล์'};
-  var head=rows[h],c={id:poFindCol(head,'id'),date:poFindCol(head,'date'),supplier:poFindCol(head,'supplier'),type:poFindCol(head,'type'),qty:poFindCol(head,'qty')};
-  if(c.type<0||c.qty<0)return {error:'ต้องมีคอลัมน์ "ประเภทกล่อง" และ "จำนวน"'};
+/* One row per PO line, rows with the same PO number make one PO, and the
+   same box type twice on a PO adds up. c maps each field to a column index
+   (-1 = not given). */
+function poBuildFromRows(rows,h,c){
+  var missing=PO_FIELDS.filter(function(f){return f.req&&c[f.key]<0;}).map(function(f){return f.label;});
+  if(missing.length)return {error:'ยังไม่ได้เลือกคอลัมน์: '+missing.join(', ')};
   var byName={};Object.values(S.boxtypes||{}).forEach(function(t){byName[String(t.id).toLowerCase()]=t.id;byName[String(t.name||'').trim().toLowerCase()]=t.id;});
   var pos={},order=[],errors=[];
   rows.slice(h+1).forEach(function(r,i){
@@ -14962,6 +14962,16 @@ function poParseWorkbook(wb){
   if(!order.length)return {error:'ไม่พบรายการในไฟล์'};
   return {pos:order.map(function(k){return pos[k];}),errors:errors};
 }
+/* The first sheet, header found by its PO-number column. */
+function poParseWorkbook(wb){
+  var ws=wb.Sheets[wb.SheetNames[0]];
+  var rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true,blankrows:false});
+  var h=rows.findIndex(function(r){return poFindCol(r,'id')>=0;});
+  if(h<0)return {error:'ไม่พบคอลัมน์ "เลขที่ PO" ในไฟล์'};
+  var c=poGuessMap(rows[h]);
+  if(c.type<0||c.qty<0)return {error:'ต้องมีคอลัมน์ "ประเภทกล่อง" และ "จำนวน"'};
+  return poBuildFromRows(rows,h,c);
+}
 function poShowPreview(res){
   poImportState=res;
   var box=$('#poImportPreview'),go=$('#poImportGo');
@@ -14972,15 +14982,41 @@ function poShowPreview(res){
   go.disabled=!!res.errors.length||!res.pos.length;
   go.textContent=res.pos.length?'นำเข้า '+res.pos.length+' ใบ':'นำเข้า';
 }
+/* Only these files are read; anything else is refused with the reason. */
+var PO_FILE_RE=/\.(xlsx|xls|csv)$/i;
 function poReadFile(f){
+  if(!PO_FILE_RE.test(f.name)){poImportRaw=null;$('#poMapBox').innerHTML='';poShowPreview({error:'ไฟล์ "'+f.name+'" ไม่รองรับ — ใช้ได้เฉพาะไฟล์ .xlsx, .xls หรือ .csv'});return;}
   var r=new FileReader();
   r.onload=function(){
     try{
       if(typeof XLSX==='undefined'){poShowPreview({error:'ไลบรารี Excel ยังไม่พร้อม โหลดหน้าใหม่แล้วลองอีกครั้ง'});return;}
-      poShowPreview(poParseWorkbook(XLSX.read(new Uint8Array(r.result),{type:'array',cellDates:true})));
+      var wb=XLSX.read(new Uint8Array(r.result),{type:'array',cellDates:true});
+      var ws=wb.Sheets[wb.SheetNames[0]];
+      var rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true,blankrows:false});
+      if(rows.length<2){poImportRaw=null;$('#poMapBox').innerHTML='';poShowPreview({error:'ไฟล์ต้องมีแถวหัวตารางและอย่างน้อยหนึ่งแถวข้อมูล'});return;}
+      poImportRaw={rows:rows,file:f.name};
+      poRenderMap();
     }catch(e){poShowPreview({error:'อ่านไฟล์ไม่ได้: '+e.message});}
   };
   r.readAsArrayBuffer(f);
+}
+/* Shows one select per PO field. The first row of the file is the header;
+   each select lists those headers with an example value from row 2. */
+function poColLetter(i){var s='';i++;while(i>0){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}
+function poRenderMap(){
+  var box=$('#poMapBox');if(!box||!poImportRaw)return;
+  var head=poImportRaw.rows[0],sample=poImportRaw.rows[1]||[],guess=poGuessMap(head);
+  var opts=function(sel){return '<option value="">— ไม่มี —</option>'+head.map(function(h,i){
+    var name=String(h||'').trim()||('คอลัมน์ '+poColLetter(i)),ex=String(sample[i]===undefined?'':sample[i]).trim();
+    return '<option value="'+i+'"'+(sel===i?' selected':'')+'>'+esc(name)+(ex?' · เช่น '+esc(ex):'')+'</option>';}).join('');};
+  box.innerHTML='<div class="muted small" style="margin:10px 0 6px;">ไฟล์ <b>'+esc(poImportRaw.file)+'</b> · เลือกว่าคอลัมน์ไหนในไฟล์คือช่องไหนของ PO (ช่องที่มี * ต้องเลือก)</div>'
+    +'<div class="grid g2">'+PO_FIELDS.map(function(f){return '<div class="field"><label>'+f.label+(f.req?' *':'')+'</label><select data-map="'+f.key+'">'+opts(guess[f.key])+'</select></div>';}).join('')+'</div>';
+  poApplyMap();
+}
+function poApplyMap(){
+  if(!poImportRaw)return;
+  var c={};PO_FIELDS.forEach(function(f){var el=document.querySelector('#poMapBox [data-map="'+f.key+'"]');c[f.key]=(!el||el.value==='')?-1:Number(el.value);});
+  poShowPreview(poBuildFromRows(poImportRaw.rows,0,c));
 }
 /* Creates the previewed POs one by one. Ones that went through are dropped
    from the preview, so a second click can not send them twice. */
@@ -15001,13 +15037,9 @@ function poRunImport(){
     });
   });
 }
-/* A CSV in the layout the importer reads; Excel opens it directly. */
-function poDownloadTemplate(){
-  var csv='﻿เลขที่ PO,วันที่,ผู้ขาย,ประเภทกล่อง,จำนวน\r\nPO-2026-001,2026-12-01,ชื่อผู้ขาย,ชื่อประเภทกล่องในระบบ,10\r\n';
-  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='po-template.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},0);
-}
+var poImportRaw=null;
 function openNewPO(){
-  poImportState=null;
+  poImportState=null;poImportRaw=null;
   var box=$('#poInline');if(!box)return;
   box.hidden=false;
   box.innerHTML='<div class="rcv-po-panel">'
@@ -15018,8 +15050,8 @@ function openNewPO(){
     +'<div class="field"><label>ผู้ขอสั่งซื้อ</label><input id="poRequester" autocomplete="off" value="'+esc(USER||'')+'"></div></div>'
     +'<div class="field"><label>รายการที่สั่ง (พิมพ์ชื่อประเภทกล่องและจำนวน)</label><div id="poLines"></div><button type="button" class="btn ghost sm" id="poAddLine">+ เพิ่มรายการ</button>'
     +'<div class="row" style="gap:8px;margin-top:10px;"><input id="poNtName" placeholder="ประเภทกล่องใหม่ (ถ้ายังไม่มีในระบบ)" autocomplete="off" style="flex:2;"><input id="poNtDim" placeholder="ขนาด ซม. (ถ้ามี)" autocomplete="off" style="flex:1;"><button type="button" class="btn ghost sm" id="poNtAdd">+ เพิ่มประเภท</button></div></div>'
-    +'<div class="field" style="margin-top:14px;"><label>หรือนำเข้าจากไฟล์ Excel (ใบสั่งซื้อหลายใบได้)</label><div class="row" style="gap:8px;"><button type="button" class="btn ghost sm" id="poTemplate">ดาวน์โหลดแม่แบบ</button><button type="button" class="btn ghost sm" id="poPick">เลือกไฟล์</button><input type="file" id="poImportFile" accept=".xlsx,.xls,.csv" style="display:none;"></div>'
-    +'<div class="muted small" style="margin-top:6px;">คอลัมน์: เลขที่ PO · วันที่ · ผู้ขาย · ประเภทกล่อง · จำนวน (หนึ่งแถวต่อหนึ่งรายการ)</div><div id="poImportPreview"></div></div>'
+    +'<div class="field" style="margin-top:14px;"><label>นำเข้าจากไฟล์ Excel (ใบสั่งซื้อหลายใบได้)</label><div class="row" style="gap:8px;align-items:center;"><button type="button" class="btn ghost sm" id="poPick">เลือกไฟล์ .xlsx / .xls / .csv</button><input type="file" id="poImportFile" accept=".xlsx,.xls,.csv" style="display:none;"><span class="muted small">รองรับเฉพาะไฟล์ .xlsx, .xls และ .csv</span></div>'
+    +'<div id="poMapBox"></div><div id="poImportPreview"></div></div>'
     +'<div id="poError"></div>'
     +'<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn ghost" id="poImportGo" disabled>นำเข้า</button><button type="button" class="btn accent" id="poSave">บันทึก PO</button></div>'
     +'</div>';
@@ -15028,10 +15060,10 @@ function openNewPO(){
   $('#poCancel').onclick=poCloseInline;
   $('#poAddLine').onclick=function(){$('#poLines').insertAdjacentHTML('beforeend',poLineHtml());};
   $('#poNtAdd').onclick=poAddType;
-  $('#poTemplate').onclick=poDownloadTemplate;
   $('#poPick').onclick=function(){$('#poImportFile').click();};
   $('#poImportFile').onchange=function(){var f=this.files[0];this.value='';if(f)poReadFile(f);};
   $('#poImportGo').onclick=poRunImport;
+  $('#poMapBox').addEventListener('change',function(e){if(e.target&&e.target.getAttribute&&e.target.getAttribute('data-map'))poApplyMap();});
   $('#poSave').onclick=function(){
     var typed=[].map.call(document.querySelectorAll('#poLines .po-line'),function(r){return {text:r.querySelector('.po-type').value.trim(),qty:Number(r.querySelector('.po-qty').value)};});
     if(typed.some(function(t){return !t.text;})){$('#poError').innerHTML='<div class="banner bad">กรอกชื่อประเภทกล่องทุกรายการ</div>';return;}
