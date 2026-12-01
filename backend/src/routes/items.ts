@@ -1,0 +1,157 @@
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { asc, eq } from 'drizzle-orm';
+import { getDb } from '../db/client.js';
+import { activeSystem, itemFields, items } from '../db/schema.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { asyncHandler, httpError } from '../middleware/error.js';
+
+/**
+ * Items (รายการสินค้า) that boxes hold. Only the Inventory system uses them:
+ * every route here refuses with 409 unless Inventory is the active system, so
+ * the other systems keep working exactly as before and never see these rows.
+ */
+export const itemsRouter = Router();
+itemsRouter.use(requireAuth);
+
+/** Refuses unless the server's active system is Inventory. */
+async function requireInventory(_req: Request, _res: Response, next: NextFunction) {
+  try {
+    const [row] = await getDb().select().from(activeSystem).where(eq(activeSystem.id, 1));
+    if ((row?.systemId ?? 'full') !== 'inventory') {
+      throw httpError(409, 'ระบบนี้ไม่ได้ใช้รายการสินค้า', 'not_inventory_system');
+    }
+    next();
+  } catch (e) {
+    next(e);
+  }
+}
+itemsRouter.use(requireInventory);
+
+const KEY = /^[a-z][a-z0-9_]{1,40}$/;
+const fieldKind = z.enum(['text', 'number', 'date']);
+
+const extraValue = z.union([z.string().max(500), z.number(), z.boolean(), z.null()]);
+const itemBody = z.object({
+  id: z.string().trim().min(1).max(40).optional(),
+  name: z.string().trim().min(1, 'กรอกชื่อรายการ').max(160),
+  category: z.string().trim().max(80).default(''),
+  unit: z.string().trim().max(20).default(''),
+  code: z.string().trim().max(60).nullable().optional(),
+  extra: z.record(z.string().regex(KEY), extraValue).default({}),
+  active: z.boolean().default(true),
+});
+const fieldsBody = z.object({
+  fields: z
+    .array(z.object({ key: z.string().regex(KEY, 'คีย์ต้องเป็นอักษรอังกฤษเล็ก ตัวเลข หรือ _'), label: z.string().trim().min(1).max(80), kind: fieldKind.default('text') }))
+    .max(40),
+});
+
+/** Every key in `extra` must be a custom field the customer has defined. */
+async function checkExtraKeys(extra: Record<string, unknown>) {
+  const defined = new Set((await getDb().select().from(itemFields)).map((f) => f.key));
+  const unknown = Object.keys(extra).filter((k) => !defined.has(k));
+  if (unknown.length) throw httpError(400, `ไม่มีฟิลด์ ${unknown.join(', ')} ในระบบ`, 'unknown_item_field');
+}
+
+/** ITM-0001, ITM-0002, … counted from the highest number in the table. */
+async function nextItemId(): Promise<string> {
+  const rows = await getDb().select({ id: items.id }).from(items);
+  const top = rows.reduce((n, r) => {
+    const m = /^ITM-(\d+)$/.exec(r.id);
+    return m ? Math.max(n, Number(m[1])) : n;
+  }, 0);
+  return `ITM-${String(top + 1).padStart(4, '0')}`;
+}
+
+itemsRouter.get(
+  '/',
+  asyncHandler(async (_req, res) => {
+    const rows = await getDb().select().from(items).orderBy(asc(items.name));
+    res.json({ items: rows });
+  }),
+);
+
+itemsRouter.get(
+  '/fields',
+  asyncHandler(async (_req, res) => {
+    const rows = await getDb().select().from(itemFields).orderBy(asc(itemFields.sortOrder));
+    res.json({ fields: rows });
+  }),
+);
+
+/** Replaces the whole list of custom fields. */
+itemsRouter.put(
+  '/fields',
+  requirePermission('master.manage'),
+  asyncHandler(async (req, res) => {
+    const body = fieldsBody.parse(req.body);
+    const keys = body.fields.map((f) => f.key);
+    if (new Set(keys).size !== keys.length) throw httpError(400, 'คีย์ของฟิลด์ซ้ำกัน', 'duplicate_field_key');
+    const db = getDb();
+    await db.transaction(async (tx) => {
+      await tx.delete(itemFields);
+      if (body.fields.length) {
+        await tx.insert(itemFields).values(
+          body.fields.map((f, i) => ({ key: f.key, label: f.label, kind: f.kind, sortOrder: i })),
+        );
+      }
+    });
+    const rows = await db.select().from(itemFields).orderBy(asc(itemFields.sortOrder));
+    res.json({ fields: rows });
+  }),
+);
+
+itemsRouter.post(
+  '/',
+  requirePermission('master.manage'),
+  asyncHandler(async (req, res) => {
+    const input = itemBody.parse(req.body);
+    await checkExtraKeys(input.extra);
+    const db = getDb();
+    const id = input.id ?? (await nextItemId());
+    const [dup] = await db.select().from(items).where(eq(items.id, id));
+    if (dup) throw httpError(409, `มีรหัสรายการ ${id} แล้ว`, 'item_duplicate');
+    const now = new Date();
+    const [row] = await db
+      .insert(items)
+      .values({
+        id,
+        name: input.name,
+        category: input.category,
+        unit: input.unit,
+        code: input.code ?? null,
+        extra: input.extra,
+        active: input.active,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+    res.status(201).json(row);
+  }),
+);
+
+itemsRouter.put(
+  '/:id',
+  requirePermission('master.manage'),
+  asyncHandler(async (req, res) => {
+    const input = itemBody.partial().parse(req.body);
+    if (input.extra) await checkExtraKeys(input.extra);
+    const db = getDb();
+    const [row] = await db
+      .update(items)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.category !== undefined ? { category: input.category } : {}),
+        ...(input.unit !== undefined ? { unit: input.unit } : {}),
+        ...(input.code !== undefined ? { code: input.code ?? null } : {}),
+        ...(input.extra !== undefined ? { extra: input.extra } : {}),
+        ...(input.active !== undefined ? { active: input.active } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(items.id, req.params.id))
+      .returning();
+    if (!row) throw httpError(404, 'ไม่พบรายการนี้', 'item_not_found');
+    res.json(row);
+  }),
+);

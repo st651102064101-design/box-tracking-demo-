@@ -804,3 +804,31 @@ UPDATE boxes SET history = data->'history'
 -- only good while its session version matches.
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS account_active BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 0;
+
+-- Inventory system: items the boxes hold (see migrations/20261202_add_items.sql).
+CREATE TABLE IF NOT EXISTS items (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  category    TEXT NOT NULL DEFAULT '',
+  unit        TEXT NOT NULL DEFAULT '',
+  code        TEXT,
+  extra       JSONB NOT NULL DEFAULT '{}'::jsonb,
+  active      BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS item_fields (
+  key         TEXT PRIMARY KEY,
+  label       TEXT NOT NULL,
+  kind        TEXT NOT NULL DEFAULT 'text',
+  sort_order  INTEGER NOT NULL DEFAULT 0,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS box_items (
+  id          SERIAL PRIMARY KEY,
+  box_tag     TEXT NOT NULL,
+  item_id     TEXT NOT NULL REFERENCES items(id),
+  qty         INTEGER NOT NULL DEFAULT 0 CHECK (qty >= 0),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (box_tag, item_id)
+);

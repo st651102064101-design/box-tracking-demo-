@@ -323,6 +323,37 @@ export const activeSystem = pgTable('active_system', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Inventory system: an item a box can hold (see schema.sql). */
+export const items = pgTable('items', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  category: text('category').notNull().default(''),
+  unit: text('unit').notNull().default(''),
+  code: text('code'),
+  extra: jsonb('extra').notNull().default({}),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A custom field a customer adds to items (expiry date, lot, supplier…). */
+export const itemFields = pgTable('item_fields', {
+  key: text('key').primaryKey(),
+  label: text('label').notNull(),
+  kind: text('kind').notNull().default('text'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Which item a box holds, and how many. */
+export const boxItems = pgTable('box_items', {
+  id: serial('id').primaryKey(),
+  boxTag: text('box_tag').notNull(),
+  itemId: text('item_id').notNull().references(() => items.id),
+  qty: integer('qty').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const locations = pgTable('locations', {
   code: text('code').primaryKey(),
   wh: text('wh'),
