@@ -2100,6 +2100,30 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Queues new goods while offline; flushed like any other gate transaction.
+  void queueReceive({
+    required List<String> tags,
+    required List<Map<String, String>> items,
+    required int gate,
+    String? boxType,
+    String? supplier,
+  }) {
+    outbox.add(OutboxTx(
+      type: 'receive',
+      tags: tags,
+      items: items,
+      gate: gate,
+      wh: wh,
+      recorder: user.isEmpty ? 'PDA' : user,
+      employeeId: emp?.id ?? '',
+      ts: DateTime.now().toUtc().toIso8601String(),
+      boxType: boxType,
+      supplier: supplier,
+    ));
+    _saveOutbox();
+    notifyListeners();
+  }
+
   void _saveOutbox() => prefs.outbox = outbox.map((e) => e.toJson()).toList();
 
   Future<void> flushOutbox() async {
@@ -2154,6 +2178,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<Map<String, dynamic>> _postTx(OutboxTx tx) {
+    if (tx.type == 'receive') {
+      return api.gateReceive(
+        tags: tx.tags,
+        items: tx.items ?? const [],
+        gate: tx.gate,
+        boxType: tx.boxType,
+        supplier: tx.supplier,
+        employeeId: tx.employeeId,
+        recorder: tx.recorder,
+      );
+    }
     if (tx.type == 'in') {
       return api.gateIn(
         tags: tx.tags,

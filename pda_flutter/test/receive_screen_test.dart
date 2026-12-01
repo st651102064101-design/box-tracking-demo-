@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -224,4 +225,43 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
   });
+
+  testWidgets('with no connection, new goods wait in the outbox', (tester) async {
+    _tall(tester);
+    final api = _OfflineReceiveApi();
+    final c = await makeController(api);
+    c.S!.boxtypes['BT-CRT'] = {'id': 'BT-CRT', 'name': 'ลัง'};
+    c.goReceive();
+    c.setScanInputMode(ScanInputMode.barcode);
+    await tester.pumpWidget(_wrap(c, const ReceiveScreen()));
+    await tester.pump();
+    c.deliverBarcode('box-030');
+    await tester.pump();
+    await tester.tap(find.text('ลัง'));
+    await tester.pump();
+    await tester.tap(find.text('ยืนยันรับเข้า (1)'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(c.outbox.single.type, 'receive');
+    expect(c.outbox.single.tags, ['box-030']);
+    expect(c.outbox.single.boxType, 'BT-CRT');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
+}
+
+class _OfflineReceiveApi extends FakeApi {
+  @override
+  Future<Map<String, dynamic>> gateReceive({
+    required List<String> tags,
+    required int gate,
+    List<Map<String, String>> items = const [],
+    String? boxType,
+    String? supplier,
+    String? employeeId,
+    String? recorder,
+  }) async {
+    throw const SocketException('offline');
+  }
 }

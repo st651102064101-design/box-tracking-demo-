@@ -37,6 +37,12 @@ class OutboxTx {
   /// pre-existing behavior for every OutboxTx that predates this field.
   final Map<String, String>? location;
 
+  /// receive-only — new goods: unnamed/named RFID tags and the box type and
+  /// supplier chosen on the screen. Each item is {epc, code?}.
+  final String? boxType;
+  final String? supplier;
+  final List<Map<String, String>>? items;
+
   OutboxTx({
     required this.type,
     required this.tags,
@@ -52,6 +58,9 @@ class OutboxTx {
     this.note,
     this.conditions,
     this.location,
+    this.boxType,
+    this.supplier,
+    this.items,
   });
 
   Map<String, dynamic> toJson() => {
@@ -70,9 +79,17 @@ class OutboxTx {
         if (conditions != null && conditions!.isNotEmpty)
           'conditions': conditions,
         if (location != null) 'location': location,
+        if (boxType != null) 'boxType': boxType,
+        if (supplier != null) 'supplier': supplier,
+        if (items != null) 'items': items,
       };
 
   factory OutboxTx.fromJson(Map<String, dynamic> j) => OutboxTx(
+        boxType: j['boxType'] as String?,
+        supplier: j['supplier'] as String?,
+        items: (j['items'] as List?)
+            ?.map((e) => Map<String, String>.from(e as Map))
+            .toList(),
         type: j['type'] as String,
         tags: (j['tags'] as List).map((e) => e.toString()).toList(),
         gate: (j['gate'] as num).toInt(),

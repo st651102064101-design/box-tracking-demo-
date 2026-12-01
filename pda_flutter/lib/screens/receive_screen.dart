@@ -123,9 +123,21 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
       c.clearReceiveCodes();
       unawaited(c.refresh());
     } catch (e) {
-      if (mounted) {
-        setState(
-            () => _error = e is ApiException ? e.message : c.errorMessage(e));
+      // No connection: keep the batch in the outbox so it is sent later instead
+      // of being lost. A refusal from the server is shown, not queued.
+      if (e is ApiException) {
+        if (mounted) setState(() => _error = e.message);
+      } else {
+        c.queueReceive(
+          tags: tags,
+          items: items.map((i) => {'epc': '${i['epc']}', if (i['code'] != null) 'code': '${i['code']}'}).toList(),
+          gate: int.tryParse(c.gate) ?? 0,
+          boxType: type,
+          supplier: _supplier.text.trim(),
+        );
+        c.clearReceiveCodes();
+        c.toastMsg('บันทึกออฟไลน์', 'รอ sync · ${tags.length + items.length} กล่อง',
+            ResultKind.info);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
