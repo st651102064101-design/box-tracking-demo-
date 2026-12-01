@@ -8,7 +8,7 @@
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import type { DB } from '../db/client.js';
-import { boxes, boxTypes, locations, customers, config, gates, events, purchaseOrders, doRecords, employees, warehouses, gatePendingReads } from '../db/schema.js';
+import { boxes, boxTypes, locations, customers, config, gates, events, purchaseOrders, doRecords, employees, warehouses, gatePendingReads, activeSystem } from '../db/schema.js';
 import { gateTypeOf } from '../lib/gateType.js';
 import { withStockLock } from '../lib/stockLock.js';
 import { boxSize, fitsSlot, tooBigMessage } from '../lib/boxFit.js';
@@ -735,6 +735,13 @@ async function receiveNew(db: DB, input: GateReceiveInput) {
   };
   const location = { wh, zone: '', rack: '', shelf: '', slot: '', gate: null, ts };
   const poId = input.poId?.trim() || undefined;
+  if (!poId) {
+    // Inventory receives only against a purchase order; other systems may not have one.
+    const [sys] = await db.select().from(activeSystem).where(eq(activeSystem.id, 1));
+    if (sys?.systemId === 'inventory') {
+      throw httpError(400, 'ระบบ Inventory ต้องมีใบสั่งซื้อก่อนรับเข้า', 'po_required');
+    }
+  }
   if (poId) {
     const [po] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, poId));
     if (!po) throw httpError(404, `ไม่พบใบสั่งซื้อ ${poId}`, 'po_not_found');

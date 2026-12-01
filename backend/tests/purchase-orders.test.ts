@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { getDb } from '../src/db/client.js';
-import { boxTypes, gates, warehouses } from '../src/db/schema.js';
+import { activeSystem, boxTypes, gates, warehouses } from '../src/db/schema.js';
 import { auth, bootstrap, type TestCtx } from './helpers.js';
 
 let ctx: TestCtx;
@@ -77,5 +77,23 @@ describe('receiving against a purchase order', () => {
     const res = await request(ctx.app).post('/api/gate/receive').set(auth(ctx.token))
       .send({ gate: 77, tags: ['CHK-9'], boxType: 'BT-PO', poId: 'PO-CHK' });
     expect(res.status).toBe(409);
+  });
+});
+
+describe('receiving in Inventory needs a purchase order', () => {
+  const setSystem = (systemId: string) =>
+    getDb().insert(activeSystem).values({ id: 1, systemId }).onConflictDoUpdate({ target: activeSystem.id, set: { systemId } });
+  const receive = (body: object) => request(ctx.app).post('/api/gate/receive').set(auth(ctx.token)).send(body);
+
+  it('refuses without one, accepts with an open one, and leaves other systems as they were', async () => {
+    await setSystem('inventory');
+    const refused = await receive({ tags: ['PO-REQ-1'], gate: 77, boxType: 'BT-PO' });
+    expect(refused.status).toBe(400);
+    const boxes = await request(ctx.app).get('/api/boxes/PO-REQ-1').set(auth(ctx.token));
+    expect(boxes.status).toBe(404);
+    await create({ id: 'PO-REQ-OPEN', lines: [{ boxType: 'BT-PO', qty: 1 }] });
+    expect((await receive({ tags: ['PO-REQ-1'], gate: 77, boxType: 'BT-PO', poId: 'PO-REQ-OPEN' })).status).toBe(200);
+    await setSystem('full');
+    expect((await receive({ tags: ['PO-REQ-2'], gate: 77, boxType: 'BT-PO' })).status).toBe(200);
   });
 });
