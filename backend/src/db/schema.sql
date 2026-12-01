@@ -299,6 +299,8 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
   id          TEXT PRIMARY KEY,
   supplier    TEXT NOT NULL DEFAULT '',
   po_date     DATE,
+  po_time     TEXT,
+  requested_by TEXT NOT NULL DEFAULT '',
   status      TEXT NOT NULL DEFAULT 'open',
   lines       JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_by  TEXT,

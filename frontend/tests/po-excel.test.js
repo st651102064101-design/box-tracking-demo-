@@ -78,4 +78,10 @@ describe('purchase orders from Excel', () => {
     expect(html).not.toContain('<select class="po-type"');
     expect(html).toContain('function poResolveTypes(');
   });
+
+  it('the PO form asks for the time and who requested it', () => {
+    expect(html).toContain('id="poTime"');
+    expect(html).toContain('id="poRequester"');
+    expect(html).toContain('requestedBy:val(');
+  });
 });

@@ -24,6 +24,17 @@ describe('purchase orders', () => {
     expect(got.body.supplier).toBe('ACME');
   });
 
+  it('keeps the time the order was raised and who asked for it', async () => {
+    const res = await create({ id: 'PO-2026-010', poDate: '2026-12-01', poTime: '09:45', requestedBy: 'สมชาย', lines: [{ boxType: 'BT-PO', qty: 5 }] });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ poTime: '09:45', requestedBy: 'สมชาย' });
+  });
+
+  it('refuses a malformed time', async () => {
+    const res = await create({ id: 'PO-2026-011', poTime: '9am', lines: [{ boxType: 'BT-PO', qty: 5 }] });
+    expect(res.status).toBe(400);
+  });
+
   it('refuses a duplicate number', async () => {
     const res = await create({ id: 'PO-2026-001', lines: [{ boxType: 'BT-PO', qty: 1 }] });
     expect(res.status).toBe(409);
