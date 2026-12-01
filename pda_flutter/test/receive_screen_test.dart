@@ -11,6 +11,14 @@ import 'app_controller_test.dart' show FakeApi, makeController;
 
 class ReceiveApi extends FakeApi {
   final calls = <Map<String, dynamic>>[];
+  final types = <Map<String, String>>[];
+  @override
+  Future<Map<String, dynamic>> createBoxType(
+      {required String name, String dim = ''}) async {
+    types.add({'name': name, 'dim': dim});
+    return {'id': 'BT-009', 'name': name};
+  }
+
   @override
   Future<Map<String, dynamic>> gateReceive({
     required List<String> tags,
@@ -77,7 +85,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     c.deliverBarcode('box-012');
     await tester.pump();
-    expect(find.text('BOX-011'), findsOneWidget);
+    expect(find.text('box-011'), findsOneWidget);
 
     await tester.tap(find.text('ลังพลาสติก 60L'));
     await tester.pump();
@@ -85,10 +93,10 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(api.calls.single['tags'], ['BOX-011', 'BOX-012']);
+    expect(api.calls.single['tags'], ['box-011', 'box-012']);
     expect(api.calls.single['boxType'], 'BT-CRT');
     expect(api.calls.single['employeeId'], 'EMP-0001');
-    expect(find.text('BOX-011'), findsNothing, reason: 'the batch is done');
+    expect(find.text('box-011'), findsNothing, reason: 'the batch is done');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
   });
@@ -109,6 +117,38 @@ void main() {
     await tester.tap(find.text('ยืนยันรับเข้า (1)'));
     await tester.pump();
     expect(api.calls, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('a new box type can be added while receiving', (tester) async {
+    _tall(tester);
+    final api = ReceiveApi();
+    final c = await makeController(api);
+    c.goReceive();
+    c.setScanInputMode(ScanInputMode.barcode);
+    await tester.pumpWidget(_wrap(c, const ReceiveScreen()));
+    await tester.pump();
+    c.deliverBarcode('box-020');
+    await tester.pump();
+
+    await tester.tap(find.text('ประเภทใหม่'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find
+            .descendant(
+                of: find.byType(AlertDialog), matching: find.byType(TextField))
+            .first,
+        'ถังน้ำมัน');
+    await tester.tap(find.text('บันทึกประเภท'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(api.types.single['name'], 'ถังน้ำมัน');
+
+    await tester.tap(find.text('ยืนยันรับเข้า (1)'));
+    await tester.pump();
+    await tester.pump();
+    expect(api.calls.single['boxType'], 'BT-009');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
   });

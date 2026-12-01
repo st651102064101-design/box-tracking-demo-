@@ -293,6 +293,23 @@ class ApiClient {
         }))) as Map<String, dynamic>;
   }
 
+  /// Creates a box type under the next free BT- code and returns it.
+  Future<Map<String, dynamic>> createBoxType(
+      {required String name, String dim = ''}) async {
+    final next = await _send(() => http.get(
+        _u('/api/masters/next-id?kind=boxtype'),
+        headers: _headers)) as Map<String, dynamic>;
+    final type = <String, dynamic>{
+      'id': next['id'],
+      'name': name,
+      'unit': 'ใบ',
+      if (dim.isNotEmpty) 'dim': dim,
+    };
+    await _send(() => http.post(_u('/api/masters/box-types'),
+        headers: _headers, body: jsonEncode(type)));
+    return type;
+  }
+
   /// GET /api/boxes/suggest-location?wh=X — the first location on [wh]'s own
   /// master locations list with no 'warehouse' box currently sitting on it.
   /// [SuggestLocationResult.suggestion] is null (not an error) when the

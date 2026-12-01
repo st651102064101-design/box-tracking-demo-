@@ -1663,13 +1663,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// A scanned barcode or read tag. A box already on file keeps its own tag;
-  /// anything else is a new barcode, upper-cased the way registration stores it.
+  /// anything else is a new barcode, kept exactly as scanned.
   void addReceiveCode(String raw) {
     final known = resolveTag(raw);
-    final code = S?.box(known) != null
-        ? known
-        : (epcToAscii(raw) ?? raw).trim().toUpperCase();
-    if (code.isEmpty || receiveCodes.contains(code)) return;
+    final code = S?.box(known) != null ? known : (epcToAscii(raw) ?? raw).trim();
+    // Kept as scanned; letter case alone never makes a second entry.
+    final upper = code.toUpperCase();
+    if (code.isEmpty || receiveCodes.any((c) => c.toUpperCase() == upper)) {
+      return;
+    }
     receiveCodes.add(code);
     rfid.playSound(prefs.rfidSoundId);
     notifyListeners();

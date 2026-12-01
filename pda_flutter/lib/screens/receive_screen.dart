@@ -27,6 +27,11 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
   final _supplierFocus = FocusNode();
   String? _type;
   bool _saving = false;
+  /// The new-type dialog is open: the scanner must not type into it.
+  bool _addingType = false;
+
+  /// Types created here, shown before the next state refresh brings them.
+  final Map<String, String> _added = {};
   String? _error;
 
   @override
@@ -47,11 +52,32 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     super.dispose();
   }
 
-  List<MapEntry<String, String>> _types(AppController c) =>
-      (c.S?.boxtypes.keys ?? const <String>[])
-          .map((id) => MapEntry(id, c.S!.typeName(id)))
-          .toList()
-        ..sort((a, b) => a.key.compareTo(b.key));
+  List<MapEntry<String, String>> _types(AppController c) {
+    final all = <String, String>{
+      ..._added,
+      for (final id in c.S?.boxtypes.keys ?? const <String>[])
+        id: c.S!.typeName(id),
+    };
+    return all.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+  }
+
+  Future<void> _newType() async {
+    setState(() => _addingType = true);
+    final created = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _NewTypeDialog(controller: _c),
+    );
+    if (!mounted) return;
+    setState(() {
+      _addingType = false;
+      if (created != null) {
+        _type = created['id'].toString();
+        _added[_type!] = '${created['name']}';
+        _error = null;
+      }
+    });
+    if (created != null) unawaited(_c.refresh());
+  }
 
   Future<void> _submit() async {
     final c = _c;
@@ -105,7 +131,10 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     final chosen = _type ?? (types.length == 1 ? types.single.key : null);
 
     return ScanCapture(
-      enabled: !isRfid && !_supplierFocus.hasFocus && !_saving,
+      enabled: !isRfid &&
+          !_supplierFocus.hasFocus &&
+          !_saving &&
+          !_addingType,
       onScan: c.addReceiveCode,
       child: AutoHideHeader(
         header: StickyHeader(
@@ -138,6 +167,11 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
                             _error = null;
                           }),
                         ),
+                      ActionChip(
+                        avatar: const Icon(Icons.add, size: 18),
+                        label: Text(loc.t('ประเภทใหม่')),
+                        onPressed: _saving ? null : _newType,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -226,6 +260,89 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Name (and optionally size) of a box type that is not on file yet.
+class _NewTypeDialog extends StatefulWidget {
+  final AppController controller;
+  const _NewTypeDialog({required this.controller});
+  @override
+  State<_NewTypeDialog> createState() => _NewTypeDialogState();
+}
+
+class _NewTypeDialogState extends State<_NewTypeDialog> {
+  final _name = TextEditingController();
+  final _dim = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _dim.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'กรอกชื่อประเภท');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final c = widget.controller;
+    try {
+      final type =
+          await c.api.createBoxType(name: name, dim: _dim.text.trim());
+      if (mounted) Navigator.pop(context, type);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = e is ApiException ? e.message : c.errorMessage(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.watch<LocaleController>();
+    return AlertDialog(
+      title: Text(loc.t('ประเภทกล่องใหม่')),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _name,
+              decoration: InputDecoration(labelText: loc.t('ชื่อประเภท')),
+            ),
+            TextField(
+              controller: _dim,
+              decoration: InputDecoration(
+                  labelText: loc.t('ขนาด ซม. (ถ้ามี)'), hintText: '60x40x32'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: TextStyle(fontSize: 13, color: C.red)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: Text(loc.t('ยกเลิก'))),
+        FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(loc.t('บันทึกประเภท'))),
+      ],
     );
   }
 }
