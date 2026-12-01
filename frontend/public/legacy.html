@@ -3621,7 +3621,8 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
   </style>
   <!-- Inventory only: the item list and the custom fields customers add. -->
   <div class="card" id="invItemsCard" hidden style="padding:20px;margin:14px 0;">
-    <div class="rcv-step-hd"><span class="rcv-num">ร</span><div><b>รายการสินค้า</b><small>รายการที่กล่องถือ และฟิลด์ที่คุณกำหนดเอง (ใช้เฉพาะระบบ Inventory)</small></div><span class="rcv-count" id="invItemsCount">0 รายการ</span></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;"><b style="flex:1;font-size:17px;">รายการสินค้า</b><span class="muted small" id="invItemsCount">0 รายการ</span></div>
+    <small class="muted" style="display:block;margin-bottom:14px;">รายการที่กล่องถือ และฟิลด์ที่คุณกำหนดเอง (ใช้เฉพาะระบบ Inventory)</small>
     <div class="grid g2" style="gap:8px;">
       <div class="field"><label>ชื่อรายการ *</label><input id="invItemName" autocomplete="off" placeholder="เช่น ยาพารา"></div>
       <div class="field"><label>ประเภท</label><input id="invItemCat" autocomplete="off" placeholder="เช่น ยา"></div>
