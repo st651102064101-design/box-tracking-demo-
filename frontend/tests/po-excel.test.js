@@ -90,4 +90,10 @@ describe('purchase orders from Excel', () => {
     expect(html).toContain("addEventListener('change',poPicked)");
     expect(html).toContain('data-po-type=');
   });
+
+  it('a picked PO sets the supplier and hides the fields it already gives', () => {
+    expect(html).toContain('id="rcvSupplierField"');
+    expect(html).toContain('id="rcvTypeField"');
+    expect(html).toContain("supF.hidden=true");
+  });
 });

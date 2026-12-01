@@ -3351,6 +3351,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 #tab-receive .rcv-sum small{display:block;color:var(--muted);font-weight:400;font-size:12px}
 #tab-receive .rcv-po-lines{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #tab-receive .rcv-po-panel{margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface2)}
+#tab-receive .rcv-po-info{margin:0 0 14px;padding:12px 14px;border-radius:14px;background:var(--surface2);font-size:14px}
 #tab-receive .rcv-po-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 #tab-receive .rcv-po-lines span{padding:4px 10px;border-radius:999px;background:var(--surface2);font-size:13px}
 @media (max-width:600px){#tab-receive .rcv-actionbar{bottom:8px}#tab-receive .rcv-actionbar .btn{flex:1}}
@@ -3365,18 +3366,18 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
     <div class="card rcv-step reveal">
       <div class="rcv-step-hd"><span class="rcv-num">1</span><div><b>ใบสั่งซื้อ</b><small>ไม่บังคับ — ถ้ามี ระบบจะเทียบยอดให้</small></div></div>
       <div class="row" style="gap:8px;flex-wrap:nowrap;"><input id="rcvPO" list="rcvPOList" placeholder="พิมพ์เลขที่ PO หรือเลือกจากรายการ" autocomplete="off" style="flex:1;min-width:0;"><datalist id="rcvPOList"></datalist>
-        <button type="button" class="btn ghost sm" id="btnPONew">+ สร้าง PO</button>
-        <button type="button" class="btn ghost sm" id="btnPOClose">ปิด PO</button></div>
+        <button type="button" class="btn ghost sm" id="btnPONew">+ สร้าง PO</button></div>
       <div id="poList" class="rcv-po-lines muted small"></div>
       <div id="poInline" hidden></div>
     </div>
     <div class="card rcv-step reveal d1">
       <div class="rcv-step-hd"><span class="rcv-num">2</span><div><b>ตั้งค่ารับเข้า</b><small>ประตู และประเภทสำหรับบาร์โค้ดใหม่</small></div></div>
+      <div id="rcvPOInfo" class="rcv-po-info" hidden></div>
       <div class="grid g2">
         <div class="field"><label>ประตูที่รับของ</label><select id="rcvGate"></select></div>
-        <div class="field"><label>ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)</label><div class="row" style="gap:8px;flex-wrap:nowrap;"><select id="rcvType" style="flex:1;min-width:0;"></select><button type="button" class="btn ghost sm" id="btnRcvNewType">+ ประเภทใหม่</button></div></div>
+        <div class="field" id="rcvTypeField"><label>ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)</label><div class="row" style="gap:8px;flex-wrap:nowrap;"><select id="rcvType" style="flex:1;min-width:0;"></select><button type="button" class="btn ghost sm" id="btnRcvNewType">+ ประเภทใหม่</button></div></div>
       </div>
-      <div class="field"><label>ซัพพลายเออร์ (ถ้ามี)</label><input id="rcvSupplier" autocomplete="off"></div>
+      <div class="field" id="rcvSupplierField"><label>ซัพพลายเออร์ (ถ้ามี)</label><input id="rcvSupplier" autocomplete="off"></div>
     </div>
     <div class="card rcv-step reveal d2">
       <div class="rcv-step-hd"><span class="rcv-num">3</span><div><b>ยิงกล่อง</b><small>ยิงทีละใบ แล้วตรวจรายการก่อนยืนยัน</small></div><span class="rcv-count" id="rcvCount">0 กล่อง</span></div>
@@ -14869,9 +14870,16 @@ function renderPOs(){
 function poIdTyped(){var t=val('rcvPO').trim();var p=poOpen.find(function(x){return x.id===t;});return p?p.id:'';}
 function poPicked(){
   var cur=poOpen.find(function(p){return p.id===val('rcvPO').trim();});
+  var supF=$('#rcvSupplierField'),typF=$('#rcvTypeField'),info=$('#rcvPOInfo');
   if(cur){
-    if(cur.supplier&&!val('rcvSupplier').trim())setv('rcvSupplier',cur.supplier);
+    setv('rcvSupplier',cur.supplier||'');
     if(cur.lines.length===1)setv('rcvType',cur.lines[0].boxType);
+    supF.hidden=true;typF.hidden=cur.lines.length===1;
+    info.hidden=false;
+    info.innerHTML='ตามใบสั่งซื้อ <b>'+esc(cur.id)+'</b> · ผู้ขาย <b>'+esc(cur.supplier||'-')+'</b>'
+      +(cur.lines.length===1?' · ประเภท <b>'+esc(typeName(cur.lines[0].boxType))+'</b>':' · เลือกประเภทจากรายการด้านบน');
+  }else{
+    supF.hidden=false;typF.hidden=false;info.hidden=true;info.innerHTML='';
   }
   renderPOs();
 }
@@ -15038,18 +15046,10 @@ function openNewPO(){
   box.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 function poCloseInline(){var b=$('#poInline');if(b){b.hidden=true;b.innerHTML='';}poImportState=null;}
-function closePO(){
-  var id=poIdTyped();if(!id)return toast('เลือก PO ที่เปิดอยู่ก่อน',null,'err');
-  apiFetch('/api/purchase-orders/'+encodeURIComponent(id)+'/close',{method:'POST',headers:authHeaders()})
-    .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||('HTTP '+r.status));return d;});})
-    .then(function(){toast('ปิด PO แล้ว',id,'ok');return loadPOs();})
-    .catch(function(e){toast('ปิด PO ไม่สำเร็จ',e.message,'err');});
-}
 $('#btnPONew').onclick=openNewPO;
-$('#btnPOClose').onclick=closePO;
 $('#rcvPO').addEventListener('change',poPicked);
 $('#poList').addEventListener('click',function(e){var b=e.target.closest('[data-po-type]');if(b)setv('rcvType',b.getAttribute('data-po-type'));});
-window.openNewPO=openNewPO;window.closePO=closePO;
+window.openNewPO=openNewPO;
 
 function renderReceive(){
   var gates=allGateNums(),g=$('#rcvGate'),t=$('#rcvType');if(!g||!t)return;
