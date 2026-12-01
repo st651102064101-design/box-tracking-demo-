@@ -15508,7 +15508,7 @@ function pqCopy(id){
   $('#pqLines').innerHTML=p.lines.map(function(l){
     var it=l.itemId&&poItemsCache.filter(function(i){return i.id===l.itemId;})[0];
     return it?pqLineHtml(it.name,l.qty):'';
-  }).join('')||pqLineHtml();
+  }).join('')+pqLineHtml();
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function pqSave(){
