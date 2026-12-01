@@ -3402,6 +3402,11 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 </style>
 <style id="po-modal-css">
 .pq-modal [hidden],.pq-modal~.mfoot [hidden]{display:none !important}
+.pq-modal .pq-choice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 4px}
+.pq-modal .pq-pick{display:grid;gap:6px;text-align:left;padding:22px 18px;border-radius:16px;border:1px solid var(--line);background:var(--surface2);color:inherit;cursor:pointer;font:inherit}
+.pq-modal .pq-pick b{font-size:18px}
+.pq-modal .pq-pick small{color:var(--muted);font-size:13px}
+.pq-modal .pq-pick:hover{border-color:var(--accent)}
 .pq-modal .pq-sup{font-size:17px;padding:13px 14px}
 .pq-modal .pq-line{display:grid;grid-template-columns:minmax(0,1fr) 96px 44px;gap:8px;margin-bottom:8px}
 .pq-modal .pq-line input{font-size:16px;padding:12px 14px;min-width:0}
@@ -15454,6 +15459,7 @@ function pqDefaults(){
 function pqSupplierNames(){return Object.values(S.customers||{}).filter(isSupplierKind).map(function(c){return c.name;}).filter(Boolean).sort();}
 function pqSetMode(m){
   var ex=m==='excel';
+  $('#pqChoice').hidden=true;$('#pqModeRow').hidden=false;
   $('#pqManual').hidden=ex;$('#pqExcel').hidden=!ex;
   $('#pqModeManual').className='btn '+(ex?'ghost':'accent')+' sm';
   $('#pqModeExcel').className='btn '+(ex?'accent':'ghost')+' sm';
@@ -15464,8 +15470,9 @@ function pqOpenModal(){
   var sups=pqSupplierNames();
   openModal('<div class="mhead"><h3>สั่งซื้อ</h3><button class="x" data-close>'+IC('close')+'</button></div>'
     +'<div class="mbody pq-modal">'
-    +'<div class="row" style="gap:8px;margin-bottom:12px;"><button type="button" class="btn accent sm" id="pqModeManual">กรอกเอง</button><button type="button" class="btn ghost sm" id="pqModeExcel">นำเข้า Excel</button></div>'
-    +'<div id="pqManual">'
+    +'<div id="pqChoice" class="pq-choice"><button type="button" class="pq-pick" id="pqChooseManual"><b>กรอกเอง</b><small>พิมพ์ผู้ขาย สินค้า และจำนวน</small></button><button type="button" class="pq-pick" id="pqChooseExcel"><b>นำเข้า Excel</b><small>ไฟล์ .xlsx .xls .csv จับคู่คอลัมน์เอง</small></button></div>'
+    +'<div class="row" id="pqModeRow" hidden style="gap:8px;margin-bottom:12px;"><button type="button" class="btn accent sm" id="pqModeManual">กรอกเอง</button><button type="button" class="btn ghost sm" id="pqModeExcel">นำเข้า Excel</button></div>'
+    +'<div id="pqManual" hidden>'
     +'<div class="field"><label>ผู้ขาย (Supplier)</label>'
     +(sups.length?'<select id="pqSupplier" class="pq-sup"><option value="">— เลือกผู้ขาย หรือพิมพ์ใหม่ —</option>'+sups.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join('')+'</select>'
       :'<input id="pqSupplier" class="pq-sup" autocomplete="off" placeholder="ชื่อผู้ขาย"></div>')
@@ -15482,13 +15489,15 @@ function pqOpenModal(){
     +'<div class="row" style="gap:8px;"><button type="button" class="btn ghost" id="poPick">เลือกไฟล์</button><input type="file" id="poImportFile" accept=".xlsx,.xls,.csv" style="display:none;"></div>'
     +'<div id="poMapBox"></div><div id="poImportPreview"></div></div>'
     +'<div id="pqError"></div></div>'
-    +'<div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn accent" id="pqSave">บันทึก PO</button><button class="btn accent" id="poImportGo" hidden>นำเข้า</button></div>');
+    +'<div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn accent" id="pqSave" hidden>บันทึก PO</button><button class="btn accent" id="poImportGo" hidden>นำเข้า</button></div>');
   var sheet=$('#modalSheet');if(sheet)sheet.style.width='640px';
   $('#pqLines').innerHTML=pqLineHtml();pqDefaults();
   var showBuyer=function(){$('#pqBuyerShow').textContent=val('pqBuyer')||'-';};showBuyer();
   var showId=function(){$('#pqIdShow').textContent=val('pqId')||'-';};
   $('#pqBuyer').addEventListener('input',showBuyer);
   $('#pqId').addEventListener('input',function(){pqIdTouched=true;showId();});
+  $('#pqChooseManual').onclick=function(){pqSetMode('manual');setTimeout(function(){var f=$('#pqSupplier');if(f)f.focus();},50);};
+  $('#pqChooseExcel').onclick=function(){pqSetMode('excel');};
   $('#pqModeManual').onclick=function(){pqSetMode('manual');};
   $('#pqModeExcel').onclick=function(){pqSetMode('excel');};
   $('#poPick').onclick=function(){$('#poImportFile').click();};

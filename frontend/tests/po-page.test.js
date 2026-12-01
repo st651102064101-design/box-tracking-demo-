@@ -60,6 +60,13 @@ describe('the quick purchase order pop-up', () => {
     expect(ctx.irQueueIds()).toEqual(['A', 'C']);
   });
 
+  it('the order pop-up opens on the choice of manual or Excel', () => {
+    const modal = html.slice(html.indexOf('function pqOpenModal('), html.indexOf('function pqEnsureSupplier('));
+    expect(modal).toContain('id="pqChoice"');
+    expect(modal).toContain("$('#pqChooseManual').onclick");
+    expect(modal).toContain("$('#pqChooseExcel').onclick");
+  });
+
   it('numbers the next PO after the highest one of that day', () => {
     const src = html.slice(html.indexOf('function pqNextId('), html.indexOf('function pqDefaults('));
     const ctx = {};
