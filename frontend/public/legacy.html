@@ -2497,6 +2497,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
   <button data-tab="overview" class="active" title="ภาพรวม"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg></span></span><span class="navlbl">ภาพรวม</span></button>
   <button data-tab="gate" class="sys-hidden" title="ประตู"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18M14 12h.01"/></svg></span></span><span class="navlbl">ประตู</span></button>
   <button data-tab="gateout" title="ประตูขาออก"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5 17 7M9 7h8v8"/></svg></span></span><span class="navlbl">ประตูขาออก</span></button>
+  <button data-tab="po" title="สั่งซื้อ"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg></span></span><span class="navlbl">สั่งซื้อ</span></button>
   <button data-tab="receive" title="รับเข้า"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span></span><span class="navlbl">รับเข้า</span></button>
   <button data-tab="gatein" title="ประตูขาเข้า"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8h6a4 4 0 0 1 0 8H7M9 8 6 5M9 8l-3 3"/></svg></span></span><span class="navlbl">ประตูขาเข้า</span></button>
   <button data-tab="inventory" title="คลังกล่อง"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v10l8 4 8-4V7Z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg></span></span><span class="navlbl">คลังกล่อง</span></button>
@@ -3398,6 +3399,45 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 #tab-receive .inv-sum b{font-size:20px}
 @media (max-width:640px){#tab-receive .inv-row{grid-template-columns:44px 1fr auto}#tab-receive .inv-row .inv-hide-s{display:none}#tab-receive .ir-line{flex-basis:30px}}
 </style>
+<style id="po-page-css">
+#tab-po .po-wrap{display:grid;gap:14px;max-width:860px;padding-bottom:60px}
+#tab-po .card{padding:18px}
+#tab-po .po-sup{font-size:18px;padding:14px 16px}
+#tab-po .pq-line{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px;margin-bottom:8px}
+#tab-po .pq-line input{font-size:17px;padding:12px 14px;min-width:0}
+#tab-po .pq-qty{text-align:center}
+#tab-po .pq-save{width:100%;padding:15px;font-size:17px;margin-top:10px}
+#tab-po details{margin-top:10px}
+#tab-po summary{cursor:pointer;color:var(--muted);font-size:14px}
+#tab-po .pq-po{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+#tab-po .pq-po>div{flex:1;min-width:200px}
+#tab-po .pq-po small{display:block;color:var(--muted)}
+</style>
+<section class="tab" id="tab-po">
+  <div class="hero">
+    <div class="eyebrow reveal">ใบสั่งซื้อ</div>
+    <h1 class="h-title reveal d1">สั่งซื้อ</h1>
+    <p class="h-sub reveal d2">พิมพ์ผู้ขาย ใส่สินค้าและจำนวน กด Enter เพื่อขึ้นแถวใหม่ แล้วบันทึก</p>
+  </div>
+  <div class="po-wrap">
+    <div class="card">
+      <div class="field"><label>ผู้ขาย</label><input id="pqSupplier" class="po-sup" list="pqSupList" autocomplete="off" placeholder="ชื่อผู้ขาย"><datalist id="pqSupList"></datalist></div>
+      <div class="field"><label>สินค้า และจำนวน</label><div id="pqLines"></div><datalist id="pqItemList"></datalist></div>
+      <details><summary id="pqSummary">รายละเอียด (เติมให้แล้ว)</summary>
+        <div class="grid g2" style="margin-top:10px;">
+          <div class="field"><label>เลขที่ PO</label><input id="pqId" autocomplete="off"></div>
+          <div class="field"><label>ผู้สั่งซื้อ</label><input id="pqBuyer" autocomplete="off"></div>
+          <div class="field"><label>วันที่</label><input id="pqDate" type="date"></div>
+          <div class="field"><label>เวลา</label><input id="pqTime" type="time"></div>
+        </div>
+      </details>
+      <div id="pqError"></div>
+      <button type="button" class="btn accent pq-save" id="pqSave">บันทึก PO</button>
+    </div>
+    <div class="card"><b style="font-size:17px;">PO ที่เปิดอยู่</b><div id="pqOpen" style="margin-top:10px;"></div></div>
+  </div>
+</section>
+
 <section class="tab" id="tab-receive">
   <div class="hero">
     <div class="eyebrow reveal">ของใหม่</div>
@@ -3407,7 +3447,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
   <div id="invRecv" class="inv-recv" hidden>
     <div class="ir-steps"><span class="ir-step on" id="irStep1"><i>1</i>เลือกใบสั่งซื้อ</span><span class="ir-line"></span><span class="ir-step" id="irStep2"><i>2</i>รับสินค้า</span></div>
     <div class="card inv-card">
-      <div class="inv-head"><b>ใบสั่งซื้อ</b><button type="button" class="btn ghost sm" id="irNoPo">รับโดยไม่มี PO</button></div>
+      <div class="inv-head"><b>ใบสั่งซื้อ</b><button type="button" class="btn ghost sm" id="irNewPo">+ สร้าง PO</button><button type="button" class="btn ghost sm" id="irNoPo">รับโดยไม่มี PO</button></div>
       <div class="inv-search"><input id="invPoSearch" list="invPoList" placeholder="สแกนหรือพิมพ์เลขที่ PO" autocomplete="off"><datalist id="invPoList"></datalist><button type="button" class="btn accent" id="invPoFind">ค้นหา PO</button></div>
       <div id="invPoBar" class="inv-po-bar" hidden></div>
       <div id="irPoCards" class="ir-cards"></div>
@@ -7012,7 +7052,7 @@ function switchTab(name){
   /* "Home" (logo, default page) means the home of the system in use. */
   if(name==='overview'&&!window.Systems.allowsTab(currentSystem(),name))name=window.Systems.home(currentSystem());
   if(!window.Systems.allowsTab(currentSystem(),name)){toast('ไม่มีในระบบนี้','กด "เปลี่ยนระบบ" มุมขวาบนเพื่อใช้ฟีเจอร์นี้','info');return;}
-  var tabPerms={overview:['dashboard.view'],gateout:['gate.out'],receive:['box.create'],gatein:['gate.in'],inventory:['box.view'],track:['box.view'],setup:['setting.view'],gate:['gate.in','gate.out']};
+  var tabPerms={overview:['dashboard.view'],gateout:['gate.out'],receive:['box.create'],po:['master.manage'],gatein:['gate.in'],inventory:['box.view'],track:['box.view'],setup:['setting.view'],gate:['gate.in','gate.out']};
   if(RBAC.loaded&&RBAC.available&&tabPerms[name]&&!hasAnyPerm.apply(null,tabPerms[name])){toast('ไม่มีสิทธิ์เข้าถึง','บัญชีนี้ไม่มีสิทธิ์เปิดหน้านี้','err');return;}
   /* Scroll to top BEFORE swapping which .tab is visible, and with no smooth
      animation — otherwise the operator sees the old (possibly scrolled-way-
@@ -7057,6 +7097,7 @@ function switchTab(name){
   if(tab&&!motionRan)$all('.reveal',tab).forEach(function(el){el.classList.add('in');});
   if(name==='gateout'){setTimeout(function(){if(requireGateSetup('out'))return;if(requireCustomerSetup())return;var r=$('#outRecorder');if(r&&!r.value)r.value=USER;refreshGateDisplays();if(enteringGateOut){applyGateOutEntryMode(uiPrefGet('gateOutMode','manual'),false);}},300);}
   if(name==='gatein'){setTimeout(function(){if(requireGateSetup('in'))return;applyGateInEntryMode(uiPrefGet('gateInEntryMode','manual'),false);var r=$('#inRecorder');if(r&&!r.value)r.value=USER;refreshGateDisplays();},300);}
+  if(name==='po')renderPoPage();
   if(name==='receive'){renderReceive();loadPOs();setTimeout(function(){var s=$('#rcvScan');if(s)s.focus();},200);}
   if(name==='inventory'){setTimeout(function(){var s=$('#schInv');if(s)s.focus();},300);}
   if(name==='track'){setTimeout(function(){$('#scanTrack').focus();},300);}
@@ -15414,6 +15455,110 @@ function irRestoreDraft(){
   $('#invConfirm').onclick=irConfirm;
 })();
 
+/* ── สั่งซื้อ: one screen, keyboard only. Number, date, time and buyer are
+   filled in already; the user types the supplier, items and counts. ── */
+var pqOpenPos=[],pqIdTouched=false;
+function pqLineHtml(name,qty){return '<div class="pq-line"><input class="pq-name" list="pqItemList" placeholder="ชื่อสินค้า" autocomplete="off" value="'+esc(name||'')+'"><input class="pq-qty" type="number" min="1" inputmode="numeric" placeholder="จำนวน" value="'+esc(qty||'')+'"><button type="button" class="btn ghost pq-del" tabindex="-1" aria-label="ลบแถว">✕</button></div>';}
+function pqAddLine(focus){$('#pqLines').insertAdjacentHTML('beforeend',pqLineHtml());if(focus)$('#pqLines .pq-line:last-child .pq-name').focus();}
+/* PO-20261201-001, counted from the numbers already used today. */
+function pqNextId(all,day){
+  var head='PO-'+day.replace(/-/g,'')+'-',top=0;
+  all.forEach(function(p){if(String(p.id).indexOf(head)===0){var n=Number(String(p.id).slice(head.length));if(n>top)top=n;}});
+  return head+String(top+1).padStart(3,'0');
+}
+function pqDefaults(){
+  var now=new Date(),day=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+  setv('pqDate',day);setv('pqTime',now.toTimeString().slice(0,5));
+  if(!val('pqBuyer'))setv('pqBuyer',USER||'');
+}
+function pqReset(){
+  setv('pqSupplier','');$('#pqLines').innerHTML=pqLineHtml();$('#pqError').innerHTML='';pqIdTouched=false;pqDefaults();
+}
+function renderPoPage(){
+  if(!$('#pqLines').children.length)pqReset();
+  apiFetch('/api/items',{headers:authHeaders()}).then(poJson).then(function(d){
+    poItemsCache=d.items||[];
+    $('#pqItemList').innerHTML=poItemsCache.filter(function(i){return i.active!==false;}).map(function(i){return '<option value="'+esc(i.name)+'">'+esc(i.category||'')+'</option>';}).join('');
+  }).catch(function(){});
+  pqLoadPos();
+  setTimeout(function(){var s=$('#pqSupplier');if(s)s.focus();},200);
+}
+function pqLoadPos(){
+  return apiFetch('/api/purchase-orders',{headers:authHeaders()}).then(poJson).then(function(d){
+    var all=d.items||[];
+    if(!pqIdTouched)setv('pqId',pqNextId(all,val('pqDate')));
+    $('#pqSummary').textContent='รายละเอียด: '+val('pqId')+' · '+val('pqBuyer')+' (เติมให้แล้ว)';
+    var sup={};all.forEach(function(p){if(p.supplier)sup[p.supplier]=1;});
+    Object.values(S.customers||{}).filter(isSupplierKind).forEach(function(c){if(c.name)sup[c.name]=1;});
+    $('#pqSupList').innerHTML=Object.keys(sup).map(function(n){return '<option value="'+esc(n)+'"></option>';}).join('');
+    pqOpenPos=all.filter(function(p){return p.status==='open';});
+    var name=function(l){if(l.itemId){var it=poItemsCache.filter(function(i){return i.id===l.itemId;})[0];return it?it.name:l.itemId;}return typeName(l.boxType);};
+    $('#pqOpen').innerHTML=pqOpenPos.length?pqOpenPos.map(function(p){
+      return '<div class="pq-po"><div><b>'+esc(p.id)+'</b> · '+esc(p.supplier||'-')+'<small>'+esc((p.poDate||'')+' '+(p.poTime||''))+(p.requestedBy?' · '+esc(p.requestedBy):'')+'</small><small>'+p.lines.map(function(l){return esc(name(l))+' × '+l.qty;}).join(', ')+'</small></div>'
+        +'<button type="button" class="btn ghost sm" data-pq-copy="'+esc(p.id)+'">สั่งซ้ำ</button>'
+        +'<button type="button" class="btn accent sm" data-pq-receive="'+esc(p.id)+'">รับของ</button></div>';
+    }).join(''):'<div class="muted small">ยังไม่มี PO ที่เปิดอยู่</div>';
+  }).catch(function(e){$('#pqOpen').innerHTML='<div class="muted small">โหลดรายการ PO ไม่ได้: '+esc(e.message)+'</div>';});
+}
+/* The same order again: its supplier and lines go back into the form. */
+function pqCopy(id){
+  var p=pqOpenPos.filter(function(x){return x.id===id;})[0];if(!p)return;
+  setv('pqSupplier',p.supplier||'');
+  $('#pqLines').innerHTML=p.lines.map(function(l){
+    var it=l.itemId&&poItemsCache.filter(function(i){return i.id===l.itemId;})[0];
+    return it?pqLineHtml(it.name,l.qty):'';
+  }).join('')||pqLineHtml();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function pqSave(){
+  var btn=$('#pqSave');if(btn.disabled)return;
+  var fail=function(m){$('#pqError').innerHTML='<div class="banner bad">'+esc(m)+'</div>';};
+  var typed=[],bad='';
+  [].forEach.call(document.querySelectorAll('#pqLines .pq-line'),function(r){
+    var text=r.querySelector('.pq-name').value.trim(),q=r.querySelector('.pq-qty').value.trim(),qty=Number(q);
+    if(!text&&!q)return;
+    if(!text){bad='มีแถวที่ยังไม่ได้ใส่ชื่อสินค้า';return;}
+    if(!(qty>0)||Math.floor(qty)!==qty){bad='ใส่จำนวนของ "'+text+'" เป็นจำนวนเต็ม';return;}
+    var same=typed.filter(function(t){return t.text.toLowerCase()===text.toLowerCase();})[0];
+    if(same)same.qty+=qty;else typed.push({text:text,cat:'',qty:qty});
+  });
+  if(!val('pqSupplier').trim()){fail('ใส่ชื่อผู้ขาย');$('#pqSupplier').focus();return;}
+  if(bad){fail(bad);return;}
+  if(!typed.length){fail('ใส่สินค้าอย่างน้อย 1 รายการ');return;}
+  if(!val('pqId').trim()){fail('ยังไม่มีเลขที่ PO');return;}
+  btn.disabled=true;$('#pqError').innerHTML='';
+  poResolveItems(typed).then(function(lines){
+    var body={id:val('pqId').trim(),supplier:val('pqSupplier').trim(),poDate:val('pqDate')||undefined,poTime:val('pqTime')||undefined,requestedBy:val('pqBuyer').trim(),lines:lines};
+    return apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)}).then(poJson);
+  }).then(function(po){
+    toast('สร้าง PO แล้ว',po.id,'ok');pqReset();$('#pqSupplier').focus();return pqLoadPos();
+  }).catch(function(e){fail(e.message);}).then(function(){btn.disabled=false;});
+}
+(function(){
+  var page=$('#tab-po');if(!page)return;
+  $('#pqSave').onclick=pqSave;
+  $('#pqId').addEventListener('input',function(){pqIdTouched=true;});
+  $('#pqSupplier').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('#pqLines .pq-name').focus();}});
+  $('#pqLines').addEventListener('keydown',function(e){
+    if(e.key!=='Enter')return;e.preventDefault();
+    if(e.ctrlKey||e.metaKey){pqSave();return;}
+    var row=e.target.closest('.pq-line');if(!row)return;
+    if(e.target.classList.contains('pq-name')){
+      if(!e.target.value.trim()){pqSave();return;}
+      row.querySelector('.pq-qty').focus();
+    }else{
+      if(!row.nextElementSibling)pqAddLine(true);else row.nextElementSibling.querySelector('.pq-name').focus();
+    }
+  });
+  /* Typing in the last row opens the next one, so no button is needed. */
+  $('#pqLines').addEventListener('input',function(e){var row=e.target.closest('.pq-line');if(row&&!row.nextElementSibling&&e.target.value)pqAddLine(false);});
+  $('#pqLines').addEventListener('click',function(e){var d=e.target.closest('.pq-del');if(!d)return;d.closest('.pq-line').remove();if(!$('#pqLines').children.length)pqAddLine(true);});
+  $('#pqOpen').addEventListener('click',function(e){
+    var c=e.target.closest('[data-pq-copy]');if(c){pqCopy(c.getAttribute('data-pq-copy'));return;}
+    var r=e.target.closest('[data-pq-receive]');if(r){var id=r.getAttribute('data-pq-receive');switchTab('receive');irPo=null;irRows=irRows.filter(function(x){return irCount(x)>0;});irPoLoad(id).catch(function(err){toast('เปิด PO ไม่ได้',err.message,'err');});}
+  });
+  var go=$('#irNewPo');if(go)go.onclick=function(){switchTab('po');};
+})();
 function renderReceive(){
   rcvItemFieldShow();
   irShow();
@@ -17221,7 +17366,7 @@ window.rbacBoot=rbacBoot;
    รวมถึง API ยังตรวจสิทธิ์ของตัวเอง จึงไม่ควรทำให้ปุ่มหลักหายจากแถบเมนู. */
 function applyPermVisibility(){
   if(!RBAC.loaded)return;
-  var navRules={overview:'dashboard.view',gateout:'gate.out',receive:'box.create',gatein:'gate.in',inventory:'box.view',track:'box.view',setup:'setting.view',emp:'employee.view',report:'report.view'};
+  var navRules={overview:'dashboard.view',gateout:'gate.out',receive:'box.create',po:'master.manage',gatein:'gate.in',inventory:'box.view',track:'box.view',setup:'setting.view',emp:'employee.view',report:'report.view'};
   /* A frontend/backend version mismatch must leave navigation usable. The
      backend remains the authority for protected API calls. */
   if(!RBAC.available){
