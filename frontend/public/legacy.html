@@ -3371,6 +3371,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 #tab-receive .inv-search{display:flex;gap:8px;margin-bottom:8px}
 #tab-receive .inv-search input{flex:1;min-width:0;font-size:17px;padding:14px 16px}
 #tab-receive .ir-scan input{border-color:var(--accent)}
+#tab-receive .ir-new{width:100%;padding:15px;font-size:17px}
 #tab-receive .inv-po-bar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 16%,var(--surface2));font-weight:600}
 #tab-receive .inv-po-bar .ok{color:var(--accent)}
 #tab-receive .inv-po-bar small{color:var(--muted);font-weight:500}
@@ -3414,12 +3415,11 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
     <p class="h-sub reveal d2">เลือกใบสั่งซื้อ (ถ้ามี) ตั้งค่ารับเข้า แล้วยิงกล่องทีละใบ — ยังไม่บันทึกจนกว่าจะกดยืนยัน</p>
   </div>
   <div id="invRecv" class="inv-recv" hidden>
-    <div class="ir-steps"><span class="ir-step on" id="irStep1"><i>1</i>เลือกใบสั่งซื้อ</span><span class="ir-line"></span><span class="ir-step" id="irStep2"><i>2</i>รับสินค้า</span></div>
+    <div class="ir-steps"><span class="ir-step on" id="irStep1"><i>1</i>สร้างใบสั่งซื้อ</span><span class="ir-line"></span><span class="ir-step" id="irStep2"><i>2</i>รับสินค้า</span></div>
     <div class="card inv-card">
-      <div class="inv-head"><b>ใบสั่งซื้อ</b><button type="button" class="btn ghost sm" id="irNewPo">+ สร้าง PO</button><button type="button" class="btn ghost sm" id="irNoPo">รับโดยไม่มี PO</button></div>
-      <div class="inv-search"><input id="invPoSearch" list="invPoList" placeholder="สแกนหรือพิมพ์เลขที่ PO" autocomplete="off"><datalist id="invPoList"></datalist><button type="button" class="btn accent" id="invPoFind">ค้นหา PO</button></div>
+      <div class="inv-head"><b>ใบสั่งซื้อ</b></div>
+      <button type="button" class="btn accent ir-new" id="irNewPo">+ สร้าง PO เพื่อรับสินค้า</button>
       <div id="invPoBar" class="inv-po-bar" hidden></div>
-      <div id="irPoCards" class="ir-cards"></div>
     </div>
     <div class="card inv-card" id="irItemsCard">
       <div class="inv-head"><b>รายการสินค้าที่รับ</b><span class="rcv-count" id="invCount">0 กล่อง</span></div>
@@ -3428,7 +3428,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
       <div id="invRows"></div>
       <button type="button" class="ir-add" id="invItemAddBtn">+ เพิ่มรายการสินค้า</button>
     </div>
-    <div class="inv-bar">
+    <div class="inv-bar" id="irBar">
       <div class="inv-sum" id="invSum"></div>
       <button type="button" class="btn ghost" id="irUndo">↶ ย้อนการยิงล่าสุด</button>
       <button type="button" class="btn accent" id="invConfirm">✓ ยืนยันรับสินค้าเข้า</button>
@@ -15202,9 +15202,9 @@ $('#poList').addEventListener('click',function(e){var b=e.target.closest('[data-
 window.openNewPO=openNewPO;
 
 
-/* ── Inventory receive page: scan-first. Open a PO with one tap or scan,
-   then every scan is matched to its line by itself. Draft saves itself. ── */
-var irRows=[],irActive=-1,irPo=null,irNoPo=false,irUndoStack=[],irOpenPos=[],IR_DRAFT='smarttrace_inv_receive_draft';
+/* ── Inventory receive page: every receive starts with a new PO, then each
+   scan is matched to its line by itself. Draft saves itself. ── */
+var irRows=[],irActive=-1,irPo=null,irUndoStack=[],IR_DRAFT='smarttrace_inv_receive_draft';
 function irShow(){
   var on=poInvMode(),p=$('#invRecv');if(!p)return;
   var st=document.querySelector('#tab-receive .rcv-steps'),ab=document.querySelector('#tab-receive .rcv-actionbar');
@@ -15212,14 +15212,10 @@ function irShow(){
   if(on){irLoadLists();if(!irRows.length&&!irPo)irRestoreDraft();irRender();}
 }
 function irLoadLists(){
-  apiFetch('/api/purchase-orders?status=open',{headers:authHeaders()}).then(poJson).then(function(d){
-    irOpenPos=d.items||[];
-    $('#invPoList').innerHTML=irOpenPos.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.supplier||'')+'</option>';}).join('');
-    irRender();
-  }).catch(function(){});
   apiFetch('/api/items',{headers:authHeaders()}).then(poJson).then(function(d){
     poItemsCache=d.items||[];
     $('#invItemList').innerHTML=poItemsCache.map(function(it){return '<option value="'+esc(it.name)+'"></option>';}).join('');
+    irRender();
   }).catch(function(){});
 }
 function irBeep(ok){
@@ -15229,7 +15225,7 @@ function irBeep(ok){
 function irCount(r){return r.tags.length+r.extra;}
 function irPoLoad(id){
   return apiFetch('/api/items/po/'+encodeURIComponent(id)+'/progress',{headers:authHeaders()}).then(poJson).then(function(d){
-    irPo=d;irNoPo=false;setv('invPoSearch','');
+    irPo=d;
     d.lines.forEach(function(l){
       var r=irRows.filter(function(x){return x.itemId===l.itemId;})[0];
       if(r){r.poQty=l.qty;r.poRecv=l.received;r.code=l.code||r.code;}
@@ -15237,20 +15233,6 @@ function irPoLoad(id){
     });
     irRender();setTimeout(function(){var s=$('#invScan');if(s)s.focus();},0);
   });
-}
-/* Opens a PO by number. Only an open PO is accepted. */
-function irOpenPoById(id){
-  return apiFetch('/api/purchase-orders/'+encodeURIComponent(id),{headers:authHeaders()}).then(function(r){
-    if(r.status===404)throw new Error('ไม่พบ PO '+id);
-    return poJson(r);
-  }).then(function(po){
-    if(po.status!=='open')throw new Error('PO '+id+' ปิดแล้ว');
-    return irPoLoad(id);
-  });
-}
-function irPoFind(){
-  var id=val('invPoSearch').trim();if(!id)return;
-  irOpenPoById(id).catch(function(e){irBeep(false);toast('เปิด PO ไม่ได้',e.message,'err');});
 }
 function irRowFor(it){
   var i=irRows.findIndex(function(r){return r.itemId===it.id;});
@@ -15262,18 +15244,11 @@ function irBump(i,how,tag){
   if(how==='tag')r.tags.push(tag);else r.extra++;
   irUndoStack.push({i:i,how:how,tag:tag});irActive=i;irBeep(true);irRender();
 }
-/* One field takes everything: a PO number, an item barcode or code, a box
-   tag, or an item name typed by hand. */
+/* One field takes everything: an item barcode or code, a box tag, or an item
+   name typed by hand. */
 function irScan(value){
-  var v=(typeof value==='string'?value:val('invScan')).trim();setv('invScan','');if(!v)return;
+  var v=(typeof value==='string'?value:val('invScan')).trim();setv('invScan','');if(!v||!irPo)return;
   var low=v.toLowerCase();
-  var po=irOpenPos.filter(function(p){return p.id.toLowerCase()===low;})[0];
-  if(po&&(!irPo||irPo.id!==po.id)){irPoLoad(po.id).catch(function(){});return;}
-  var known=irRows.some(function(r){return r.itemId===v||r.code===v;})||poItemsCache.some(function(x){return x.id.toLowerCase()===low||(x.code&&x.code.toLowerCase()===low)||x.name.trim().toLowerCase()===low;})||!!S.boxes[v];
-  if(!po&&!known&&!irRows.some(function(r){return r.tags.indexOf(v)>=0;})){
-    irOpenPoById(v).catch(function(){irAsk(v);});
-    return;
-  }
   for(var k=0;k<irRows.length;k++){if(irRows[k].tags.indexOf(v)>=0){irBeep(false);toast('ยิงกล่องนี้ไปแล้ว',v,'err');return;}}
   var it=poItemsCache.filter(function(x){return (x.code&&x.code.toLowerCase()===low)||x.id.toLowerCase()===low||x.name.trim().toLowerCase()===low;})[0];
   if(it){irBump(irRowFor(it),'extra');return;}
@@ -15320,25 +15295,18 @@ function irUndo(){
   irRender();
 }
 function irRender(){
-  var bar=$('#invPoBar'),cards=$('#irPoCards');
-  $('#irStep1').classList.toggle('on',!irPo&&!irNoPo);$('#irStep2').classList.toggle('on',!!irPo||irNoPo);
+  var bar=$('#invPoBar');
+  $('#irStep1').classList.toggle('on',!irPo);$('#irStep2').classList.toggle('on',!!irPo);
+  $('#irNewPo').hidden=!!irPo;$('#irItemsCard').hidden=!irPo;$('#irBar').hidden=!irPo;
   if(irPo){
     bar.hidden=false;
     bar.innerHTML='<span class="ok">✓</span><span>'+esc(irPo.id)+'</span><span>'+esc(irPo.supplier||'-')+'</span>'
       +'<small>'+esc((irPo.poDate||'')+(irPo.poTime?' '+irPo.poTime:''))+'</small>'
       +(irPo.requestedBy?'<small>ผู้สั่งซื้อ: '+esc(irPo.requestedBy)+'</small>':'')
-      +'<button type="button" class="btn ghost sm" id="irChangePo" style="margin-left:auto;">เปลี่ยน PO</button>';
-    $('#irChangePo').onclick=function(){irPo=null;irRows=irRows.filter(function(r){return irCount(r)>0;});irRows.forEach(function(r){r.poQty=null;r.poRecv=null;});irRender();};
-  }else if(irNoPo){
-    bar.hidden=false;bar.innerHTML='<span>รับโดยไม่มี PO</span><button type="button" class="btn ghost sm" id="irChangePo" style="margin-left:auto;">เลือก PO</button>';
-    $('#irChangePo').onclick=function(){irNoPo=false;irRender();};
+      +'<button type="button" class="btn ghost sm" id="irCancelPo" style="margin-left:auto;">ยกเลิก PO</button>';
+    $('#irCancelPo').onclick=irCancelPo;
   }else{bar.hidden=true;bar.innerHTML='';}
-  var today=new Date().toISOString().slice(0,10);
   $('#irClear').hidden=!val('invScan');
-  cards.hidden=!!irPo||irNoPo;
-  cards.innerHTML=irOpenPos.slice().sort(function(a,b){return (b.poDate===today)-(a.poDate===today);}).slice(0,6).map(function(p){
-    return '<button type="button" class="ir-card" data-ir-po="'+esc(p.id)+'"><b>'+esc(p.id)+'</b><small>'+esc(p.supplier||'-')+' · '+esc(p.poDate||'')+(p.poDate===today?' · วันนี้':'')+'</small></button>';
-  }).join('')||'<div class="muted small">ไม่มี PO ที่เปิดอยู่ — สแกนเลข PO หรือรับโดยไม่มี PO</div>';
   $('#invRows').innerHTML=irRows.map(function(r,i){
     var now=irCount(r),onPo=r.poQty!=null,got=(r.poRecv||0)+now;
     var cls=onPo?(got>r.poQty?' over':(got>=r.poQty?' done':'')):'';
@@ -15362,13 +15330,13 @@ function irRender(){
    made up (AUTO-…) so they can be counted and labelled later. A batch that
    went through is cleared, so a retry never sends it twice. */
 function irConfirm(){
-  var batches=irRows.filter(function(r){return irCount(r)>0;});if(!batches.length)return;
+  var batches=irRows.filter(function(r){return irCount(r)>0;});if(!irPo||!batches.length)return;
   var warn=irRows.filter(function(r){return r.poQty!=null;}).map(function(r){var got=(r.poRecv||0)+irCount(r);return got<r.poQty?r.name+' ยังขาด '+(r.poQty-got):(got>r.poQty?r.name+' เกิน '+(got-r.poQty):'');}).filter(Boolean);
   if(warn.length&&!window.confirm('ยอดไม่ตรง PO:\n'+warn.join('\n')+'\n\nยืนยันรับต่อไหม')) return;
   var gate=Number(val('rcvGate')),boxType=val('rcvType');
   if(!boxType){toast('ยังไม่ได้ตั้งประเภทกล่อง',null,'err');return;}
   var btn=$('#invConfirm');btn.disabled=true;
-  var poId=irPo?irPo.id:undefined,hdr={'Content-Type':'application/json'},stamp=Date.now().toString(36).toUpperCase(),n=0;
+  var poId=irPo.id,hdr={'Content-Type':'application/json'},stamp=Date.now().toString(36).toUpperCase(),n=0;
   batches.reduce(function(chain,r){return chain.then(function(){
     var tags=r.tags.slice();for(var k=0;k<r.extra;k++)tags.push('AUTO-'+stamp+'-'+(++n));
     return apiFetch('/api/gate/receive',{method:'POST',headers:Object.assign({},hdr,authHeaders()),body:JSON.stringify({tags:tags,gate:gate,boxType:boxType,poId:poId,recorder:USER,platform:'web'})})
@@ -15378,33 +15346,35 @@ function irConfirm(){
         });},Promise.resolve());
       }).then(function(){r.tags=[];r.extra=0;});
   });},Promise.resolve()).then(function(){
-    irUndoStack=[];irActive=-1;irRows=irRows.filter(function(r){return r.poQty!=null;});
-    if(irPo)return irPoLoad(irPo.id);
+    /* Each PO is used for one receive, so it is closed once the boxes are in. */
+    return irClosePo(poId).catch(function(e){toast('รับแล้ว แต่ปิด PO ไม่ได้',e.message,'err');});
   }).then(function(){
-    irBeep(true);toast('รับสินค้าเข้าแล้ว','','ok');irClearDraft();
-    if(typeof syncNow==='function')syncNow();irRender();
+    irBeep(true);toast('รับสินค้าเข้าแล้ว',poId,'ok');irReset();
+    if(typeof syncNow==='function')syncNow();
   }).catch(function(e){irBeep(false);toast('รับไม่สำเร็จบางรายการ',e.message,'err');irRender();})
     .then(function(){btn.disabled=false;});
 }
-function irPersist(){try{localStorage.setItem(IR_DRAFT,JSON.stringify({po:irPo?irPo.id:null,noPo:irNoPo,rows:irRows}));}catch(e){}}
+function irPersist(){if(!irPo)return;try{localStorage.setItem(IR_DRAFT,JSON.stringify({po:irPo.id,rows:irRows}));}catch(e){}}
 function irClearDraft(){try{localStorage.removeItem(IR_DRAFT);}catch(e){}}
+function irReset(){irPo=null;irRows=[];irUndoStack=[];irActive=-1;irClearDraft();irRender();}
+function irClosePo(id){return apiFetch('/api/purchase-orders/'+encodeURIComponent(id)+'/close',{method:'POST',headers:authHeaders()}).then(poJson);}
+/* A PO that will not be used is closed, so it does not stay open unseen. */
+function irCancelPo(){
+  if(!irPo||!window.confirm('ยกเลิก '+irPo.id+' ?'))return;
+  irClosePo(irPo.id).then(irReset).catch(function(e){toast('ยกเลิก PO ไม่ได้',e.message,'err');});
+}
+/* The unfinished receive comes back after a reload, with its own PO. */
 function irRestoreDraft(){
-  try{
-    var raw=localStorage.getItem(IR_DRAFT);if(!raw)return;
-    var d=JSON.parse(raw);irRows=(d.rows||[]).map(function(r){r.extra=r.extra||0;r.tags=r.tags||[];return r;});irNoPo=!!d.noPo;
-    /* A draft only comes back for a PO that is still open. */
-    if(d.po)apiFetch('/api/purchase-orders/'+encodeURIComponent(d.po),{headers:authHeaders()}).then(poJson).then(function(po){
-      if(po.status==='open')return irPoLoad(d.po);
-      irRows=irRows.filter(function(r){return irCount(r)>0;});irPo=null;irRender();
-    }).catch(function(){irRender();});
-  }catch(e){}
+  var d;try{d=JSON.parse(localStorage.getItem(IR_DRAFT)||'null');}catch(e){return;}
+  if(!d||!d.po){irClearDraft();return;}
+  apiFetch('/api/purchase-orders/'+encodeURIComponent(d.po),{headers:authHeaders()}).then(poJson).then(function(po){
+    if(po.status!=='open'){irClearDraft();return;}
+    irRows=(d.rows||[]).map(function(r){r.extra=r.extra||0;r.tags=r.tags||[];return r;});
+    return irPoLoad(d.po);
+  }).catch(function(){});
 }
 (function(){
   var p=$('#invRecv');if(!p)return;
-  $('#invPoFind').onclick=irPoFind;
-  $('#invPoSearch').addEventListener('keydown',function(e){if(e.key==='Enter')irPoFind();});
-  $('#irNoPo').onclick=function(){irNoPo=true;irPo=null;irRender();$('#invScan').focus();};
-  $('#irPoCards').addEventListener('click',function(e){var c=e.target.closest('[data-ir-po]');if(c)irPoLoad(c.getAttribute('data-ir-po')).catch(function(err){toast('เปิด PO ไม่ได้',err.message,'err');});});
   $('#invScan').addEventListener('keydown',function(e){if(e.key==='Enter')irScan();});
   autoScanBind($('#invScan'),irScan);
   $('#irClear').onclick=function(){setv('invScan','');$('#irClear').hidden=true;$('#invScan').focus();};
@@ -15510,7 +15480,7 @@ function pqSave(){
     var body={id:val('pqId').trim(),supplier:val('pqSupplier').trim(),poDate:val('pqDate')||undefined,poTime:val('pqTime')||undefined,requestedBy:val('pqBuyer').trim(),lines:lines};
     return apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)}).then(poJson);
   }).then(function(po){
-    closeModal();toast('สร้าง PO แล้ว',po.id,'ok');irLoadLists();
+    closeModal();toast('สร้าง PO แล้ว',po.id,'ok');irRows=[];irUndoStack=[];return irPoLoad(po.id);
   }).catch(function(e){btn.disabled=false;fail(e.message);});
 }
 (function(){var go=$('#irNewPo');if(go)go.onclick=pqOpenModal;})();

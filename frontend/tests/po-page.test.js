@@ -23,6 +23,15 @@ describe('the quick purchase order pop-up', () => {
     expect(html).toContain('id="pqBuyerShow"');
   });
 
+  it('every receive starts with a new PO: no picking an old one, none without', () => {
+    for (const gone of ['id="irNoPo"', 'id="irPoCards"', 'id="invPoSearch"', 'function irOpenPoById(']) {
+      expect(html).not.toContain(gone);
+    }
+    expect(html).toContain("$('#irItemsCard').hidden=!irPo");
+    expect(html).toContain('return irClosePo(poId)');
+    expect(html).toContain('return irPoLoad(po.id);');
+  });
+
   it('numbers the next PO after the highest one of that day', () => {
     const src = html.slice(html.indexOf('function pqNextId('), html.indexOf('function pqDefaults('));
     const ctx = {};
