@@ -32,6 +32,19 @@ describe('the quick purchase order pop-up', () => {
     expect(html).toContain('return irPoLoad(po.id);');
   });
 
+  it('has an Excel mode whose column choices update the preview', () => {
+    const modal = html.slice(html.indexOf('function pqOpenModal('), html.indexOf('function pqEnsureSupplier('));
+    expect(modal).toContain("$('#poMapBox').addEventListener('change'");
+    expect(modal).toContain('id="pqModeExcel"');
+    expect(html).toContain('.pq-modal~.mfoot [hidden]{display:none !important}');
+  });
+
+  it('an import saves new suppliers and opens a single order for receiving', () => {
+    const run = html.slice(html.indexOf('function poRunImport('), html.indexOf('function poCloseInline('));
+    expect(run).toContain('pqEnsureSupplier(p.supplier)');
+    expect(run).toContain('irPoLoad(created[0])');
+  });
+
   it('numbers the next PO after the highest one of that day', () => {
     const src = html.slice(html.indexOf('function pqNextId('), html.indexOf('function pqDefaults('));
     const ctx = {};

@@ -3401,6 +3401,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 @media (max-width:640px){#tab-receive .inv-row{grid-template-columns:44px 1fr auto}#tab-receive .inv-row .inv-hide-s{display:none}#tab-receive .ir-line{flex-basis:30px}}
 </style>
 <style id="po-modal-css">
+.pq-modal [hidden],.pq-modal~.mfoot [hidden]{display:none !important}
 .pq-modal .pq-sup{font-size:17px;padding:13px 14px}
 .pq-modal .pq-line{display:grid;grid-template-columns:minmax(0,1fr) 96px 44px;gap:8px;margin-bottom:8px}
 .pq-modal .pq-line input{font-size:16px;padding:12px 14px;min-width:0}
@@ -15044,9 +15045,10 @@ function poResolveItems(typed){
 }
 /* Excel columns, matched by header text (Thai or English) to suggest the
    mapping; the user can change any of them on screen. */
-var PO_HEAD={id:/^(เลขที่\s*po|เลขที่ใบสั่งซื้อ|po\s*(no\.?|number|id)?)$/i,date:/^(วันที่|po\s*date|date)$/i,supplier:/^(ผู้ขาย|ซัพพลายเออร์|supplier)$/i,type:/^(ประเภทกล่อง|ประเภท|box\s*type|type)$/i,qty:/^(จำนวน|qty|quantity)$/i};
+var PO_HEAD={id:/^(เลขที่\s*po|เลขที่ใบสั่งซื้อ|po\s*(no\.?|number|id)?)$/i,date:/^(วันที่|po\s*date|date)$/i,supplier:/^(ผู้ขาย|ซัพพลายเออร์|supplier)$/i,type:/^(ประเภทกล่อง|ประเภท|ชื่อสินค้า|สินค้า|ชื่อรายการ|รายการ|box\s*type|type|item|product)$/i,qty:/^(จำนวน|qty|quantity)$/i};
 var PO_FIELDS=[{key:'id',label:'เลขที่ PO',req:true},{key:'type',label:'ประเภทกล่อง',req:true},{key:'qty',label:'จำนวน',req:true},{key:'date',label:'วันที่',req:false},{key:'supplier',label:'ผู้ขาย',req:false}];
 function poFindCol(head,key){for(var i=0;i<head.length;i++){if(PO_HEAD[key].test(String(head[i]||'').trim()))return i;}return -1;}
+function poFieldLabel(f){return f.key==='type'&&typeof poInvMode==='function'&&poInvMode()?'สินค้า':f.label;}
 function poGuessMap(head){var m={};PO_FIELDS.forEach(function(f){m[f.key]=poFindCol(head,f.key);});return m;}
 function poCellDate(v){
   if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
@@ -15059,7 +15061,7 @@ function poCellDate(v){
    same box type twice on a PO adds up. c maps each field to a column index
    (-1 = not given). */
 function poBuildFromRows(rows,h,c){
-  var missing=PO_FIELDS.filter(function(f){return f.req&&c[f.key]<0;}).map(function(f){return f.label;});
+  var missing=PO_FIELDS.filter(function(f){return f.req&&c[f.key]<0;}).map(poFieldLabel);
   if(missing.length)return {error:'ยังไม่ได้เลือกคอลัมน์: '+missing.join(', ')};
   var inv=typeof poInvMode==='function'&&poInvMode();
   var key=inv?'itemId':'boxType',byName={};
@@ -15093,12 +15095,16 @@ function poParseWorkbook(wb){
   if(c.type<0||c.qty<0)return {error:'ต้องมีคอลัมน์ "ประเภทกล่อง" และ "จำนวน"'};
   return poBuildFromRows(rows,h,c);
 }
+function poLineName(l){
+  if(l.itemId){var it=(poItemsCache||[]).filter(function(i){return i.id===l.itemId;})[0];return it?it.name:l.itemId;}
+  return typeName(l.boxType);
+}
 function poShowPreview(res){
   poImportState=res;
   var box=$('#poImportPreview'),go=$('#poImportGo');
   if(res.error){box.innerHTML='<div class="banner bad">'+esc(res.error)+'</div>';go.disabled=true;return;}
   var errs=res.errors.length?'<div class="banner bad">'+res.errors.slice(0,8).map(esc).join('<br>')+(res.errors.length>8?'<br>…และอีก '+(res.errors.length-8)+' รายการ':'')+'</div>':'';
-  var list=res.pos.map(function(p){return '<div class="small" style="margin-top:4px;"><b>'+esc(p.id)+'</b> · '+esc(p.supplier||'-')+' · '+esc(p.poDate||'ไม่มีวันที่')+' · '+p.lines.map(function(l){return esc(typeName(l.boxType))+' × '+l.qty;}).join(', ')+'</div>';}).join('');
+  var list=res.pos.map(function(p){return '<div class="small" style="margin-top:4px;"><b>'+esc(p.id)+'</b> · '+esc(p.supplier||'-')+' · '+esc(p.poDate||'ไม่มีวันที่')+' · '+p.lines.map(function(l){return esc(poLineName(l))+' × '+l.qty;}).join(', ')+'</div>';}).join('');
   box.innerHTML=errs+(res.pos.length?'<div class="muted small" style="margin-top:6px;">จะสร้าง '+res.pos.length+' ใบ</div>'+list:'');
   go.disabled=!!res.errors.length||!res.pos.length;
   go.textContent=res.pos.length?'นำเข้า '+res.pos.length+' ใบ':'นำเข้า';
@@ -15131,7 +15137,7 @@ function poRenderMap(){
     var name=String(h||'').trim()||('คอลัมน์ '+poColLetter(i)),ex=String(sample[i]===undefined?'':sample[i]).trim();
     return '<option value="'+i+'"'+(sel===i?' selected':'')+'>'+esc(name)+(ex?' · เช่น '+esc(ex):'')+'</option>';}).join('');};
   box.innerHTML='<div class="muted small" style="margin:10px 0 6px;">ไฟล์ <b>'+esc(poImportRaw.file)+'</b> · เลือกว่าคอลัมน์ไหนในไฟล์คือช่องไหนของ PO (ช่องที่มี * ต้องเลือก)</div>'
-    +'<div class="grid g2">'+PO_FIELDS.map(function(f){return '<div class="field"><label>'+f.label+(f.req?' *':'')+'</label><select data-map="'+f.key+'">'+opts(guess[f.key])+'</select></div>';}).join('')+'</div>';
+    +'<div class="grid g2">'+PO_FIELDS.map(function(f){return '<div class="field"><label>'+poFieldLabel(f)+(f.req?' *':'')+'</label><select data-map="'+f.key+'">'+opts(guess[f.key])+'</select></div>';}).join('')+'</div>';
   poApplyMap();
 }
 function poApplyMap(){
@@ -15147,11 +15153,18 @@ function poRunImport(){
   go.disabled=true;
   var created=[],failed=[];
   res.pos.reduce(function(chain,p){return chain.then(function(){
+    return pqEnsureSupplier(p.supplier);
+  }).then(function(){
     return apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({id:p.id,supplier:p.supplier,poDate:p.poDate||undefined,lines:p.lines})})
       .then(poJson).then(function(){created.push(p.id);}).catch(function(e){failed.push(p.id+' ('+e.message+')');});
   });},Promise.resolve()).then(function(){
     return loadPOs().then(function(){
-      if(!failed.length){poCloseInline();toast('นำเข้า PO แล้ว',created.length+' ใบ','ok');return;}
+      if(!failed.length){
+        poCloseInline();toast('นำเข้า PO แล้ว',created.length+' ใบ','ok');
+        /* One order in the file opens straight away for receiving. */
+        if(poInvMode()&&created.length===1){irRows=[];irUndoStack=[];return irPoLoad(created[0]);}
+        return;
+      }
       res.pos=res.pos.filter(function(p){return created.indexOf(p.id)<0;});
       poShowPreview(res);
       $('#poError').innerHTML='<div class="banner bad">สร้างได้ '+created.length+' ใบ · ไม่สำเร็จ: '+failed.map(esc).join(', ')+'</div>';
@@ -15433,8 +15446,8 @@ function pqOpenModal(){
       :'<input id="pqSupplier" class="pq-sup" autocomplete="off" placeholder="ชื่อผู้ขาย"></div>')
     +'<div class="pq-buyer"><span class="muted small">เลขที่ PO:</span><span class="mono" id="pqIdShow"></span><span class="muted small" style="margin-left:14px;">ผู้สั่งซื้อ:</span><span id="pqBuyerShow"></span></div>'
     +'<div class="field"><label>สินค้า และจำนวน</label><div id="pqLines"></div><datalist id="pqItemList"></datalist></div>'
+    +'<details><summary>แก้เลข PO วันที่ เวลา ผู้สั่งซื้อ (เติมให้แล้ว)</summary><div class="grid g2" style="margin-top:10px;">'
     +'<div class="field"><label>เลขที่ PO</label><input id="pqId" class="mono" autocomplete="off"></div>'
-    +'<details><summary>วันที่ เวลา ผู้สั่งซื้อ (เติมให้แล้ว)</summary><div class="grid g2" style="margin-top:10px;">'
     +'<div class="field"><label>ผู้สั่งซื้อ</label><input id="pqBuyer" autocomplete="off"></div>'
     +'<div class="field"><label>วันที่</label><input id="pqDate" type="date"></div>'
     +'<div class="field"><label>เวลา</label><input id="pqTime" type="time"></div></div></details>'
@@ -15456,6 +15469,7 @@ function pqOpenModal(){
   $('#poPick').onclick=function(){$('#poImportFile').click();};
   $('#poImportFile').onchange=function(){var f=this.files[0];this.value='';if(f)poReadFile(f);};
   $('#poImportGo').onclick=poRunImport;
+  $('#poMapBox').addEventListener('change',function(e){if(e.target&&e.target.getAttribute&&e.target.getAttribute('data-map'))poApplyMap();});
   apiFetch('/api/items',{headers:authHeaders()}).then(poJson).then(function(d){
     poItemsCache=d.items||[];var dl=$('#pqItemList');
     if(dl)dl.innerHTML=poItemsCache.filter(function(i){return i.active!==false;}).map(function(i){return '<option value="'+esc(i.name)+'">'+esc(i.category||'')+'</option>';}).join('');
