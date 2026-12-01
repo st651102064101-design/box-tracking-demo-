@@ -15461,8 +15461,6 @@ function pqSetMode(m){
   var ex=m==='excel';
   $('#pqChoice').hidden=true;
   $('#pqManual').hidden=ex;$('#pqExcel').hidden=!ex;
-  $('#pqModeManual').className='btn '+(ex?'ghost':'accent')+' sm';
-  $('#pqModeExcel').className='btn '+(ex?'accent':'ghost')+' sm';
   $('#pqSave').hidden=ex;$('#poImportGo').hidden=!ex;
 }
 function pqOpenModal(){
