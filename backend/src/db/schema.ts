@@ -295,6 +295,8 @@ export const purchaseOrders = pgTable('purchase_orders', {
   id: text('id').primaryKey(),
   supplier: text('supplier').notNull().default(''),
   poDate: text('po_date'),
+  poTime: text('po_time'),
+  requestedBy: text('requested_by').notNull().default(''),
   status: text('status').notNull().default('open'),
   lines: jsonb('lines').notNull().default([]),
   createdBy: text('created_by'),

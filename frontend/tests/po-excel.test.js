@@ -28,7 +28,7 @@ function workbook(ctx, aoa) {
 
 describe('purchase orders from Excel', () => {
   it('the page has the template, the file picker, the new type row and the import button', () => {
-    for (const id of ['poNtAdd', 'poNtName', 'poImportFile', 'poImportGo', 'poTemplate', 'poPick']) {
+    for (const id of ['poNtAdd', 'poNtName', 'poImportFile', 'poImportGo', 'poPick', 'poMapBox']) {
       expect(html).toContain(`id="${id}"`);
     }
     expect(html).toContain("apiFetch('/api/purchase-orders',{method:'POST'");
@@ -77,5 +77,43 @@ describe('purchase orders from Excel', () => {
     expect(html).toContain('list="poTypeList"');
     expect(html).not.toContain('<select class="po-type"');
     expect(html).toContain('function poResolveTypes(');
+  });
+
+  it('the PO form asks for the time and who requested it', () => {
+    expect(html).toContain('id="poTime"');
+    expect(html).toContain('id="poRequester"');
+    expect(html).toContain('requestedBy:val(');
+  });
+
+  it('picking a PO fills the supplier and the box type from it', () => {
+    expect(html).toContain('function poPicked(');
+    expect(html).toContain("addEventListener('change',poPicked)");
+    expect(html).toContain('data-po-type=');
+  });
+
+  it('a picked PO sets the supplier and hides the fields it already gives', () => {
+    expect(html).toContain('id="rcvSupplierField"');
+    expect(html).toContain('id="rcvTypeField"');
+    expect(html).toContain("supF.hidden=true");
+  });
+
+  it('has no template download, and maps the columns of the file chosen', () => {
+    expect(html).not.toContain('poTemplate');
+    expect(html).not.toContain('poDownloadTemplate');
+    expect(html).toContain('accept=".xlsx,.xls,.csv"');
+    expect(html).toContain('var PO_FILE_RE=/\\.(xlsx|xls|csv)$/i');
+  });
+
+  it('builds the POs from a mapping chosen by hand, not from fixed headers', () => {
+    const ctx = loadPoParser();
+    const wb = workbook(ctx, [
+      ['หมายเหตุ', 'รหัสสั่ง', 'ของ', 'จำนวนชิ้น'],
+      ['x', 'PO-7', 'ลังพลาสติก 60L', 4],
+    ]);
+    const rows = ctx.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true, blankrows: false });
+    const map = { id: 1, type: 2, qty: 3, date: -1, supplier: -1 };
+    const res = ctx.poBuildFromRows(rows, 0, map);
+    expect(res.errors).toEqual([]);
+    expect(res.pos).toEqual([{ id: 'PO-7', poDate: '', supplier: '', lines: [{ boxType: 'BT-001', qty: 4 }] }]);
   });
 });

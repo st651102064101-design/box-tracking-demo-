@@ -37,6 +37,6 @@ describe('receive is its own page, apart from returns', () => {
   it('offers purchase orders on the receive page', () => {
     expect(html).toContain('id="rcvPO"');
     expect(html).toContain("apiFetch('/api/purchase-orders'");
-    expect(html).toContain("apiFetch('/api/purchase-orders/'");
+    expect(html).not.toContain('id="btnPOClose"');
   });
 });
