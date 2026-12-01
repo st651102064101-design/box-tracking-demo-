@@ -3377,6 +3377,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
         <div class="field"><label>ประตูที่รับของ</label><select id="rcvGate"></select></div>
         <div class="field" id="rcvTypeField"><label>ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)</label><div class="row" style="gap:8px;flex-wrap:nowrap;"><select id="rcvType" style="flex:1;min-width:0;"></select><button type="button" class="btn ghost sm" id="btnRcvNewType">+ ประเภทใหม่</button></div></div>
       </div>
+      <div class="grid g2" id="rcvItemField" hidden><div class="field"><label>รายการที่อยู่ในกล่องใหม่</label><input id="rcvItem" list="rcvItemList" placeholder="พิมพ์ชื่อรายการ" autocomplete="off"><datalist id="rcvItemList"></datalist></div><div class="field"><label>จำนวนต่อกล่อง</label><input id="rcvItemQty" type="number" min="1" value="1"></div></div>
       <div class="field" id="rcvSupplierField"><label>ซัพพลายเออร์ (ถ้ามี)</label><input id="rcvSupplier" autocomplete="off"></div>
     </div>
     <div class="card rcv-step reveal d2">
@@ -15068,7 +15069,7 @@ function openNewPO(){
     +'<div class="field"><label>ผู้ขาย</label><input id="poSupplier" autocomplete="off"></div></div>'
     +'<div class="grid g2"><div class="field"><label>วันที่และเวลา</label><div class="row" style="gap:8px;flex-wrap:nowrap;"><input id="poDate" type="date" value="'+new Date().toISOString().slice(0,10)+'" style="flex:1;min-width:0;"><input id="poTime" type="time" value="'+new Date().toTimeString().slice(0,5)+'" style="flex:1;min-width:0;"></div></div>'
     +'<div class="field"><label>ผู้ขอสั่งซื้อ</label><input id="poRequester" autocomplete="off" value="'+esc(USER||'')+'"></div></div>'
-    +'<div class="field"><label>รายการที่สั่ง (พิมพ์ชื่อประเภทกล่องและจำนวน)</label><div id="poLines"></div><button type="button" class="btn ghost sm" id="poAddLine">+ เพิ่มรายการ</button>'
+    +'<div class="field"><label>รายการที่สั่ง (ชื่อ · ประเภท · จำนวน)</label><div id="poLines"></div><button type="button" class="btn ghost sm" id="poAddLine">+ เพิ่มรายการ</button>'
     +'<div class="row" style="gap:8px;margin-top:10px;"><input id="poNtName" placeholder="ประเภทกล่องใหม่ (ถ้ายังไม่มีในระบบ)" autocomplete="off" style="flex:2;"><input id="poNtDim" placeholder="ขนาด ซม. (ถ้ามี)" autocomplete="off" style="flex:1;"><button type="button" class="btn ghost sm" id="poNtAdd">+ เพิ่มประเภท</button></div></div>'
     +'<div class="field" style="margin-top:14px;"><label>นำเข้าจากไฟล์ Excel (ใบสั่งซื้อหลายใบได้)</label><div class="row" style="gap:8px;align-items:center;"><button type="button" class="btn ghost sm" id="poPick">เลือกไฟล์ .xlsx / .xls / .csv</button><input type="file" id="poImportFile" accept=".xlsx,.xls,.csv" style="display:none;"><span class="muted small">รองรับเฉพาะไฟล์ .xlsx, .xls และ .csv</span></div>'
     +'<div id="poMapBox"></div><div id="poImportPreview"></div></div>'
@@ -15105,6 +15106,7 @@ $('#poList').addEventListener('click',function(e){var b=e.target.closest('[data-
 window.openNewPO=openNewPO;
 
 function renderReceive(){
+  rcvItemFieldShow();
   var gates=allGateNums(),g=$('#rcvGate'),t=$('#rcvType');if(!g||!t)return;
   var keepG=g.value,keepT=t.value;
   g.innerHTML=gates.map(function(n){return '<option value="'+n+'">ประตู '+n+' · '+esc(whName(gateWh(n)))+'</option>';}).join('');
@@ -15147,12 +15149,32 @@ function rcvNewType(){
   };
 }
 $('#btnRcvNewType').onclick=rcvNewType;
+/* Inventory: the item named on the receive page goes into each new box. */
+function rcvItemFieldShow(){var f=$('#rcvItemField');if(f)f.hidden=!poInvMode();if(poInvMode()){apiFetch('/api/items',{headers:authHeaders()}).then(poJson).then(function(d){poItemsCache=d.items||[];var dl=$('#rcvItemList');if(dl)dl.innerHTML=poItemsCache.map(function(t){return '<option value="'+esc(t.name)+'"></option>';}).join('');}).catch(function(){});}}
+function rcvPutItems(tags,name,qty){
+  var key=name.trim().toLowerCase();
+  var known=poItemsCache.filter(function(it){return it.name.trim().toLowerCase()===key;})[0];
+  var ready=known?Promise.resolve(known.id):apiFetch('/api/items',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({name:name.trim(),category:''})}).then(poJson).then(function(it){poItemsCache.push(it);return it.id;});
+  return ready.then(function(itemId){
+    return tags.reduce(function(chain,tag){return chain.then(function(){
+      return apiFetch('/api/items/boxes/'+encodeURIComponent(tag),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({items:[{itemId:itemId,qty:qty}]})}).then(poJson);
+    });},Promise.resolve());
+  });
+}
 function rcvSave(){
   var btn=$('#btnRcvSave');if(!rcvCodes.length||btn.disabled)return;
   btn.disabled=true;
+  var newTags=rcvCodes.filter(function(c){return !S.boxes[c];});
+  var itemName=poInvMode()?val('rcvItem').trim():'';
+  var itemQty=Number(val('rcvItemQty'))||1;
+  if(poInvMode()&&newTags.length&&!itemName){btn.disabled=false;$('#rcvResult').innerHTML='<div class="banner bad">เลือกรายการที่อยู่ในกล่องใหม่ก่อน</div>';return;}
   var body={tags:rcvCodes.slice(),gate:Number(val('rcvGate')),boxType:val('rcvType')||undefined,supplier:val('rcvSupplier').trim()||undefined,poId:poIdTyped()||undefined,recorder:USER,platform:'web'};
   apiFetch('/api/gate/receive',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)})
     .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||('HTTP '+r.status));return d;});})
+    .then(function(d){
+      if(itemName&&newTags.length)return rcvPutItems(newTags,itemName,itemQty).then(function(){return d;});
+      return d;
+    })
     .then(function(d){
       rcvCodes=[];renderReceive();
       var poNote='';
@@ -15167,6 +15189,7 @@ function rcvSave(){
     .catch(function(e){btn.disabled=false;$('#rcvResult').innerHTML='<div class="banner bad">'+esc(e.message)+'</div>';});
 }
 $('#btnRcvAdd').onclick=function(){rcvAdd();};
+rcvItemFieldShow();
 $('#rcvScan').addEventListener('keydown',function(e){if(e.key==='Enter')rcvAdd();});
 autoScanBind($('#rcvScan'),rcvAdd);
 $('#btnRcvSave').onclick=rcvSave;

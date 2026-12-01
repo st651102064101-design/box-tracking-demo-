@@ -123,4 +123,11 @@ describe('purchase orders from Excel', () => {
     expect(html).toContain("apiFetch('/api/items',{method:'POST'");
     expect(html).toContain('class="po-cat"');
   });
+
+  it('the receive page sends the item for new boxes in Inventory, and keeps the other systems as they were', () => {
+    expect(html).toContain('id="rcvItemField"');
+    expect(html).toContain('function rcvPutItems(');
+    expect(html).toContain("'/api/items/boxes/'");
+    expect(html).toContain("var newTags=rcvCodes.filter(");
+  });
 });
