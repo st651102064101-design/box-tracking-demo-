@@ -15024,7 +15024,7 @@ function openNewPO(){
       var body={id:val('poId').trim(),supplier:val('poSupplier').trim(),poDate:val('poDate')||undefined,poTime:val('poTime')||undefined,requestedBy:val('poRequester').trim(),lines:lines};
       return apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)});
     }).then(poJson)
-      .then(function(d){closeModal();toast('สร้าง PO แล้ว',d.id,'ok');return loadPOs().then(function(){setv('rcvPO',d.id);renderPOs();});})
+      .then(function(d){closeModal();toast('สร้าง PO แล้ว',d.id,'ok');return loadPOs().then(function(){setv('rcvPO',d.id);poPicked();});})
       .catch(function(e){btn.disabled=false;$('#poError').innerHTML='<div class="banner bad">'+esc(e.message)+'</div>';});
   };
 }
