@@ -113,3 +113,11 @@ describe('Inventory has no FX9600 or LPR to check', () => {
     expect(r.level).not.toBe('wait');
   });
 });
+
+describe('site hardware choice', () => {
+  it('a site without FX9600 is not asked for readers at all', () => {
+    const r = run({ hasRfid: false, readers: null, needsLpr: false, lprGates: [] });
+    expect(r.groups.flatMap((g) => g.items).map((i) => i.text).join(' ')).not.toMatch(/FX9600/);
+    expect(r.level).not.toBe('wait');
+  });
+});

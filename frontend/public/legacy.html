@@ -534,6 +534,7 @@ html.no-stockShip #bulkInvShip,html.no-relocate #bulkInvRelocate,html.no-stockIm
 html.no-rfid [data-gatein-mode="rfid"],html.no-rfid [data-gateout-mode="rfid"],html.no-rfid #gateInRfidLprTimingNote,html.no-rfid #gateOutRfidLprTimingNote,html.no-rfid .hardware-gate-group,html.no-rfid .hardware-wh-group:not(.sys-pda),html.no-rfid .field:has(#whRfidEnabled),html.no-rfid .gp-rfid{display:none!important;}
 html.no-lpr #ovPlateOverviewWidget,html.no-lpr .gp-lpr,html.no-lpr .sys-lpr{display:none!important;}
 html.no-lpr .box-tab-lpr{display:none!important;}
+html.no-rfid .hw-none,html.no-rfid .hw-more{display:none!important;}
 .sys-switch{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;}
 .sys-switch:hover{border-color:var(--ink);}
 @media (max-width:700px){.sys-switch span{display:none;}.sys-switch{padding:0 12px;}}
@@ -8573,8 +8574,8 @@ function renderReadiness(){
   else if(rdServer.review===null)rdLoadServer();
   var count=function(status){return all.filter(function(b){return b.status===status;}).length;};
   var result=window.Readiness.assess({
-    hasRfid:window.Systems.can(sys,'rfid'),needsLpr:sys!=='rfidgate'&&window.Systems.can(sys,'lpr'),needsPda:window.Systems.can(sys,'pda'),pdaOptional:window.Systems.valid(sys)&&sys!=='full',unattended:window.Systems.unattended(sys),
-    readers:window.Systems.can(sys,'rfid')?rdReaders():null,lprGates:rdLprGates(),
+    hasRfid:featureOn(sys,'rfid'),needsLpr:sys!=='rfidgate'&&featureOn(sys,'lpr'),needsPda:window.Systems.can(sys,'pda'),pdaOptional:window.Systems.valid(sys)&&sys!=='full',unattended:window.Systems.unattended(sys),
+    readers:featureOn(sys,'rfid')?rdReaders():null,lprGates:rdLprGates(),
     pda:pdaDeviceLoaded?pdaDeviceRegistry.map(function(d){return {name:d.name||'PDA',online:d.online===true,sleeping:d.state==='sleeping'};}):null,
     boxes:{ready:all.filter(function(b){return b.status==='warehouse'&&b.labeled!==false;}).length,hold:count('hold'),damage:count('damage'),lost:count('lost'),overdue:all.filter(isOverdue).length},
     customers:Object.keys(S.customers||{}).length,
@@ -8620,10 +8621,33 @@ function currentSystem(){
   if(window.activeSystem===undefined){try{window.activeSystem=localStorage.getItem('smarttrace_system')||'';}catch(e){window.activeSystem='';}}
   return window.activeSystem;
 }
+/* Which hardware this installation uses (set once by the super admin). A kind
+   that is off is treated like a system that does not have it: its pages,
+   tiles and readiness checks disappear. */
+window.SiteDevices={fx9600:true,lpr:true,pdaBarcode:true,pdaRfid:true};
+function siteAllows(feature){
+  if(feature==='rfid')return window.SiteDevices.fx9600;
+  if(feature==='lpr')return window.SiteDevices.lpr;
+  return true;
+}
+/* A feature is on only if the system offers it AND this site uses the hardware. */
+function featureOn(system,feature){return window.Systems.can(system,feature)&&siteAllows(feature);}
+function loadSiteDevices(){
+  return apiFetch('/api/system/devices',{headers:authHeaders()})
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(function(d){if(d&&typeof d==='object')window.SiteDevices={fx9600:d.fx9600!==false,lpr:d.lpr!==false,pdaBarcode:d.pdaBarcode!==false,pdaRfid:d.pdaRfid!==false};})
+    .catch(function(){});
+}
+function saveSiteDevices(patch){
+  var next=Object.assign({},window.SiteDevices,patch);
+  return apiFetch('/api/system/devices',{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(next)})
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);window.SiteDevices=next;applySystem();renderAll();return true;})
+    .catch(function(e){toast('บันทึกไม่สำเร็จ',e.message,'err');return false;});
+}
 function applySystem(){
   var id=currentSystem(),root=document.documentElement;
   root.setAttribute('data-system',window.Systems.valid(id)?id:'full');
-  window.Systems.features.forEach(function(f){root.classList.toggle('no-'+f,!window.Systems.can(id,f));});
+  window.Systems.features.forEach(function(f){root.classList.toggle('no-'+f,!featureOn(id,f));});
   $all('#nav button[data-tab]').forEach(function(b){b.classList.toggle('sys-hidden',!window.Systems.inMenu(id,b.dataset.tab));});
   $all('.stab').forEach(function(b){b.classList.toggle('sys-hidden',!window.Systems.allowsStab(id,b.dataset.stab));});
   var home=$('#nav button[data-tab="overview"]');
@@ -15639,7 +15663,8 @@ function renderOverviewOperations(all){
     var pdaIcon='<span class="hardware-device-icon"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 7h4M11 17h2"/></svg></span></span>';
     var tile=function(kind,title,detail,stateClass,stateText,action,tooltip){var cls='hardware-device '+stateClass+(action?' is-action':'');return (action?'<button type="button"':'<div')+' class="'+cls+'"'+(action?' title="'+tooltip+'" onclick="event.stopPropagation();'+action+'"':'')+'>'+kind+'<span class="hardware-device-copy"><b>'+title+'</b><small>'+detail+'</small></span><span class="hardware-device-state"><i></i>'+stateText+'</span>'+(action?'</button>':'</div>');};
     var lprIcon='<span class="hardware-device-icon"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M7 12h10M9 9v6M12 9v6M15 9v6"/></svg></span></span>';
-    var pdaTiles=pdaDeviceRegistry.length?pdaDeviceRegistry.map(function(d,i){var st=d.state==='sleeping'?'sleeping':d.online===true?'online':'offline';var label={online:'Online',sleeping:'พักจอ',offline:'Offline'}[st];return tile(pdaIcon,esc(d.name||'PDA Scanner'),(d.warehouse?'คลัง '+esc(d.warehouse):'ยังไม่ได้ระบุคลัง')+(d.gate?' · Gate '+esc(d.gate):''),st,label,'openPdaDevice('+i+')','ดูข้อมูลเครื่อง');}).join(''):tile(pdaIcon,'PDA Scanner','ยังไม่พบการเชื่อมต่อ','offline','Offline','openPdaConnectModal()','จัดการการเชื่อมต่อ PDA');
+    var pdaShown=pdaDeviceRegistry.filter(function(d){return d.hasIntegratedRfid?window.SiteDevices.pdaRfid:window.SiteDevices.pdaBarcode;});
+    var pdaTiles=pdaShown.length?pdaShown.map(function(d,i){var st=d.state==='sleeping'?'sleeping':d.online===true?'online':'offline';var label={online:'Online',sleeping:'พักจอ',offline:'Offline'}[st];return tile(pdaIcon,esc(d.name||'PDA Scanner'),(d.warehouse?'คลัง '+esc(d.warehouse):'ยังไม่ได้ระบุคลัง')+(d.gate?' · Gate '+esc(d.gate):''),st,label,'openPdaDevice('+i+')','ดูข้อมูลเครื่อง');}).join(''):tile(pdaIcon,'PDA Scanner','ยังไม่พบการเชื่อมต่อ','offline','Offline','openPdaConnectModal()','จัดการการเชื่อมต่อ PDA');
     var gateTile=function(g){var bound=rfidGateIsBound(g),ok=bound&&whGateRfidOnline(g),stateClass=ok?'online':(bound?'offline':'unbound'),stateText=ok?'Online':(bound?'Offline':'ยังไม่ผูก'),detail=ok?'FX9600 พร้อมอ่านแท็ก':(bound?'FX9600 ไม่ตอบสนอง':'ยังไม่มี FX9600 ที่ผูกกับ Gate นี้'),action=bound?(ok?'manageRfidGate('+Number(g)+')':'whGateRfidZebraGuide('+Number(g)+')'):'manageRfidGate('+Number(g)+')';return tile(gateIcon,'RFID Gate '+esc(g),detail,stateClass,stateText,action,bound?(ok?'จัดการ RFID Gate '+esc(g):'ตั้งค่า Zebra FX9600'):'จัดการการผูก FX9600');};
     if(gates.length){
       var gatesByWarehouse={};gates.forEach(function(g){var whId=String((S.gates||{})[g]||gateWh(g)||'');(gatesByWarehouse[whId]||(gatesByWarehouse[whId]=[])).push(g);});
@@ -18115,10 +18140,24 @@ function openLprManagementModal(){
 window.openLprManagementModal=openLprManagementModal;
 
 /* ── อุปกรณ์: PDA ใช้ openPdaConnectModal() เดิมทั้งหมด ═══════════════════ */
+/* Checkboxes for the hardware this site uses. Off hides it everywhere. */
+function settingsDeviceKinds(){
+  var kinds=[['fx9600','เครื่องอ่าน FX9600 (ประตู RFID)'],['lpr','กล้อง LPR (ป้ายทะเบียน)'],
+    ['pdaBarcode','PDA แบบบาร์โค้ด (เช่น TC52)'],['pdaRfid','PDA แบบ RFID (เช่น MC3390R)']];
+  return '<div class="muted small" style="margin:14px 0 4px;">อุปกรณ์ที่โรงงานนี้ใช้จริง — ที่ไม่เลือกจะถูกซ่อนทั้งระบบ</div>'
+    +kinds.map(function(k){
+      return '<label class="row" style="justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;">'
+        +'<span>'+esc(k[1])+'</span>'
+        +'<input type="checkbox" data-site-kind="'+k[0]+'" '+(window.SiteDevices[k[0]]?'checked':'')+' onchange="saveSiteDevices({'+k[0]+':this.checked})" style="width:20px;height:20px;accent-color:var(--accent);">'
+        +'</label>';
+    }).join('');
+}
+window.saveSiteDevices=saveSiteDevices;
 function settingsGoDevices(){
   var h='<div class="mhead">'+settingsBackBtn('settingsGoHome')+'<h3>อุปกรณ์</h3>'+settingsCloseX()+'</div>'
     +'<div class="mbody">'
     +settingsRow(SICON_PDA,'เชื่อมต่อ PDA','ตั้งค่าที่อยู่เซิร์ฟเวอร์ให้เครื่อง PDA ผ่าน QR','closeModal();setTimeout(openPdaConnectModal,120);')
+    +settingsDeviceKinds()
     +(window.Systems.can(currentSystem(),'lpr')?settingsRow(SICON_DEVICE,'LPR Camera','จัดการการเชื่อมต่อและการตั้งค่า LPR Webhook','closeModal();setTimeout(openLprManagementModal,120);'):'')
     +'</div>'
     +'<div class="mfoot"><button class="btn ghost" onclick="settingsGoHome()">ย้อนกลับ</button></div>';
@@ -18550,6 +18589,8 @@ loadFromServer().then(function(){
   return loadBranding();
 }).then(function(){
   return loadActiveSystem();
+}).then(function(){
+  return loadSiteDevices();
 }).then(function(){
    restoreUiPrefs();
    restoreLastTab();

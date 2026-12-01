@@ -290,6 +290,17 @@ export const warehouse3dSettings = pgTable('warehouse_3d_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Single row: which hardware kinds this installation uses. See schema.sql. */
+export const deviceKinds = pgTable('device_kinds', {
+  id: integer('id').primaryKey(),
+  fx9600: boolean('fx9600').notNull().default(true),
+  lpr: boolean('lpr').notNull().default(true),
+  pdaBarcode: boolean('pda_barcode').notNull().default(true),
+  pdaRfid: boolean('pda_rfid').notNull().default(true),
+  updatedBy: text('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Single row: which system this installation runs as. See schema.sql. */
 export const activeSystem = pgTable('active_system', {
   id: integer('id').primaryKey(),

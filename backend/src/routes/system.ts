@@ -6,7 +6,7 @@ import { effectivePermissions } from '../lib/effectivePermissions.js';
 import { SUPER_ADMIN_KEY } from '../lib/permissions.js';
 import { clearMovementHistory, wipeSystem } from '../services/systemWipe.js';
 import { writeAuditLog } from '../services/audit.js';
-import { activeSystem } from '../db/schema.js';
+import { activeSystem, deviceKinds } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
 
 export const systemRouter = Router();
@@ -103,6 +103,50 @@ systemRouter.put(
       .values({ id: 1, systemId, updatedBy: username, updatedAt: now })
       .onConflictDoUpdate({ target: activeSystem.id, set: { systemId, updatedBy: username, updatedAt: now } });
     res.json({ ok: true, systemId });
+  }),
+);
+
+const DEVICE_KEYS = ['fx9600', 'lpr', 'pdaBarcode', 'pdaRfid'] as const;
+
+/** Which hardware kinds this installation uses. Anyone signed in may read it. */
+systemRouter.get(
+  '/devices',
+  requireAuth,
+  asyncHandler(async (_req, res) => {
+    const [row] = await getDb().select().from(deviceKinds).where(eq(deviceKinds.id, 1));
+    res.json({
+      fx9600: row?.fx9600 ?? true,
+      lpr: row?.lpr ?? true,
+      pdaBarcode: row?.pdaBarcode ?? true,
+      pdaRfid: row?.pdaRfid ?? true,
+    });
+  }),
+);
+
+/** Saves the hardware kinds in use. Only the super admin changes this. */
+systemRouter.put(
+  '/devices',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const effective = await effectivePermissions(req.user);
+    if (effective.key !== SUPER_ADMIN_KEY) {
+      return res.status(403).json({ error: 'forbidden', message: 'เฉพาะผู้ดูแลระบบสูงสุดเท่านั้น' });
+    }
+    const body = req.body ?? {};
+    const values: Record<string, boolean> = {};
+    for (const key of DEVICE_KEYS) {
+      if (typeof body[key] !== 'boolean') {
+        return res.status(400).json({ error: 'invalid_devices', message: 'ค่าต้องเป็น true หรือ false' });
+      }
+      values[key] = body[key];
+    }
+    const username = req.user!.username;
+    const now = new Date();
+    await getDb()
+      .insert(deviceKinds)
+      .values({ id: 1, ...values, updatedBy: username, updatedAt: now })
+      .onConflictDoUpdate({ target: deviceKinds.id, set: { ...values, updatedBy: username, updatedAt: now } });
+    res.json({ ok: true, ...values });
   }),
 );
 

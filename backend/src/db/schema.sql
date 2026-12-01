@@ -281,6 +281,19 @@ CREATE TABLE IF NOT EXISTS warehouse_3d_settings (
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Which hardware this installation actually uses. Unused kinds are hidden
+-- everywhere; the handhelds keep reporting regardless.
+CREATE TABLE IF NOT EXISTS device_kinds (
+  id          INTEGER PRIMARY KEY CHECK (id = 1),
+  fx9600      BOOLEAN NOT NULL DEFAULT true,
+  lpr         BOOLEAN NOT NULL DEFAULT true,
+  pda_barcode BOOLEAN NOT NULL DEFAULT true,
+  pda_rfid    BOOLEAN NOT NULL DEFAULT true,
+  updated_by  TEXT,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO device_kinds (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
 -- The one system this installation is running as (gate1, gate2, gate3,
 -- rfidgate, inventory, full). Shared by the web app and every PDA, so one
 -- choice on the web is what the handhelds follow.
