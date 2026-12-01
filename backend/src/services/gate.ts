@@ -8,7 +8,7 @@
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import type { DB } from '../db/client.js';
-import { boxes, boxTypes, locations, customers, config, gates, events, doRecords, employees, warehouses, gatePendingReads } from '../db/schema.js';
+import { boxes, boxTypes, locations, customers, config, gates, events, purchaseOrders, doRecords, employees, warehouses, gatePendingReads } from '../db/schema.js';
 import { gateTypeOf } from '../lib/gateType.js';
 import { withStockLock } from '../lib/stockLock.js';
 import { boxSize, fitsSlot, tooBigMessage } from '../lib/boxFit.js';
@@ -569,6 +569,53 @@ export interface GateReceiveInput {
   platform?: string;
   /** Account that sent it, for the audit log. */
   actor: string;
+  /** Purchase order this delivery is for, if any. Checked, never blocks. */
+  poId?: string;
+}
+
+export interface PoCheck {
+  id: string;
+  lines: { boxType: string; qty: number; received: number; remaining: number }[];
+  /** Received for a type with no line on this PO. */
+  notOnPo: { boxType: string; count: number }[];
+  /** Received beyond a line's quantity. */
+  over: { boxType: string; count: number }[];
+}
+
+/** Boxes already received against a PO, by type, from the event log. */
+async function receivedAgainst(db: DB, poId: string): Promise<Map<string, number>> {
+  const rows = await db.select({ data: events.data }).from(events);
+  const counts = new Map<string, number>();
+  for (const r of rows) {
+    const d = r.data as Record<string, unknown>;
+    if (d.poId !== poId || d.dir !== 'in-new') continue;
+    const type = String(d.type ?? '');
+    counts.set(type, (counts.get(type) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Compares this PO's lines with everything received against it so far. */
+export async function checkPo(db: DB, poId: string, justReceived: Map<string, number>): Promise<PoCheck> {
+  const [po] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, poId));
+  const lines = (po.lines as { boxType: string; qty: number }[]) ?? [];
+  // Called after this batch is written, so the event log already holds it.
+  const counted = await receivedAgainst(db, poId);
+  const lineTypes = new Set(lines.map((l) => l.boxType));
+  const got = (type: string) => counted.get(type) ?? 0;
+  return {
+    id: poId,
+    lines: lines.map((l) => {
+      const received = got(l.boxType);
+      return { boxType: l.boxType, qty: l.qty, received, remaining: Math.max(0, l.qty - received) };
+    }),
+    notOnPo: Array.from(justReceived.entries())
+      .filter(([type]) => !lineTypes.has(type))
+      .map(([boxType, count]) => ({ boxType, count })),
+    over: lines
+      .map((l) => ({ boxType: l.boxType, count: Math.max(0, got(l.boxType) - l.qty) }))
+      .filter((o) => o.count > 0),
+  };
 }
 
 /** What a barcode for a brand-new box may look like. */
@@ -684,11 +731,19 @@ async function receiveNew(db: DB, input: GateReceiveInput) {
     ...(supplier ? { supplier } : {}),
   };
   const location = { wh, zone: '', rack: '', shelf: '', slot: '', gate: null, ts };
-  const entry = { dir: 'in-new', ts, ...trip };
+  const poId = input.poId?.trim() || undefined;
+  if (poId) {
+    const [po] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, poId));
+    if (!po) throw httpError(404, `ไม่พบใบสั่งซื้อ ${poId}`, 'po_not_found');
+    if (po.status !== 'open') throw httpError(409, `ใบสั่งซื้อ ${poId} ปิดแล้ว`, 'po_not_open');
+  }
+  const entry = { dir: 'in-new', ts, ...trip, ...(poId ? { poId } : {}) };
+  const typeOf = new Map<string, string>();
   const received: string[] = [];
 
   await db.transaction(async (tx) => {
     const log = async (tag: string, boxTypeId: string | null) => {
+      if (boxTypeId) typeOf.set(tag, boxTypeId);
       await tx.insert(events).values({
         ts: now,
         platform: input.platform || null,
@@ -747,5 +802,14 @@ async function receiveNew(db: DB, input: GateReceiveInput) {
   const bound = received
     .filter((tag) => bind.has(tag.toUpperCase()))
     .map((tag) => ({ tag, epc: bind.get(tag.toUpperCase())! }));
-  return { ok: true, received, created: [...fresh.values()], bound, rejected, count: received.length };
+  let po: PoCheck | undefined;
+  if (poId) {
+    const now = new Map<string, number>();
+    for (const tag of received) {
+      const t = typeOf.get(tag);
+      if (t) now.set(t, (now.get(t) ?? 0) + 1);
+    }
+    po = await checkPo(db, poId, now);
+  }
+  return { ok: true, received, created: [...fresh.values()], bound, rejected, count: received.length, ...(po ? { po } : {}) };
 }

@@ -14910,12 +14910,18 @@ $('#btnRcvNewType').onclick=rcvNewType;
 function rcvSave(){
   var btn=$('#btnRcvSave');if(!rcvCodes.length||btn.disabled)return;
   btn.disabled=true;
-  var body={tags:rcvCodes.slice(),gate:Number(val('rcvGate')),boxType:val('rcvType')||undefined,supplier:val('rcvSupplier').trim()||undefined,recorder:USER,platform:'web'};
+  var body={tags:rcvCodes.slice(),gate:Number(val('rcvGate')),boxType:val('rcvType')||undefined,supplier:val('rcvSupplier').trim()||undefined,poId:val('rcvPO')||undefined,recorder:USER,platform:'web'};
   apiFetch('/api/gate/receive',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)})
     .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||('HTTP '+r.status));return d;});})
     .then(function(d){
       rcvCodes=[];renderReceive();
-      $('#rcvResult').innerHTML='<div class="banner '+(d.rejected.length?'warn':'info')+'">รับเข้าแล้ว '+d.count+' ใบ · รอจัดเก็บ'+(d.rejected.length?' · ไม่รับ: '+esc(d.rejected.join(', ')):'')+'</div>';
+      var poNote='';
+      if(d.po){
+        poNote='<div class="small" style="margin-top:6px;">PO '+esc(d.po.id)+': '+d.po.lines.map(function(l){return esc(typeName(l.boxType))+' รับแล้ว '+l.received+'/'+l.qty+(l.remaining?' (ยังขาด '+l.remaining+')':' ครบ');}).join(' · ')
+          +(d.po.notOnPo.length?'<br>ไม่อยู่ใน PO: '+d.po.notOnPo.map(function(x){return esc(typeName(x.boxType))+' '+x.count;}).join(', '):'')
+          +(d.po.over.length?'<br>เกินจำนวน: '+d.po.over.map(function(x){return esc(typeName(x.boxType))+' '+x.count;}).join(', '):'')+'</div>';
+      }
+      $('#rcvResult').innerHTML='<div class="banner '+(d.rejected.length||(d.po&&(d.po.over.length||d.po.notOnPo.length))?'warn':'info')+'">รับเข้าแล้ว '+d.count+' ใบ · รอจัดเก็บ'+(d.rejected.length?' · ไม่รับ: '+esc(d.rejected.join(', ')):'')+'</div>'+poNote;
       syncNow();
     })
     .catch(function(e){btn.disabled=false;$('#rcvResult').innerHTML='<div class="banner bad">'+esc(e.message)+'</div>';});

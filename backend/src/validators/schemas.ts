@@ -186,6 +186,7 @@ export const gateReceiveSchema = z.object({
   gate: z.number().int().positive(),
   boxType: z.string().trim().optional(),
   supplier: z.string().trim().max(160).optional(),
+  poId: z.string().trim().max(64).optional(),
   employeeId: z.string().optional(),
   recorder: z.string().optional(),
   plate: z.string().optional(),

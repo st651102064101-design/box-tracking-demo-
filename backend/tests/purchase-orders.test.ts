@@ -1,13 +1,16 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { getDb } from '../src/db/client.js';
-import { boxTypes } from '../src/db/schema.js';
+import { boxTypes, gates, warehouses } from '../src/db/schema.js';
 import { auth, bootstrap, type TestCtx } from './helpers.js';
 
 let ctx: TestCtx;
 beforeAll(async () => {
   ctx = await bootstrap();
-  await getDb().insert(boxTypes).values({ id: 'BT-PO', name: 'Crate PO', value: '450', dim: '60x40x32' });
+  const db = getDb();
+  await db.insert(boxTypes).values({ id: 'BT-PO', name: 'Crate PO', value: '450', dim: '60x40x32' });
+  await db.insert(warehouses).values({ id: 'WH-PO', name: 'PO warehouse' });
+  await db.insert(gates).values({ gateNo: 77, warehouseId: 'WH-PO' });
 });
 
 const create = (body: object) => request(ctx.app).post('/api/purchase-orders').set(auth(ctx.token)).send(body);
@@ -39,5 +42,29 @@ describe('purchase orders', () => {
     expect(again.status).toBe(409);
     const open = await request(ctx.app).get('/api/purchase-orders?status=open').set(auth(ctx.token));
     expect(open.body.items.find((p: any) => p.id === 'PO-2026-001')).toBeUndefined();
+  });
+});
+
+describe('receiving against a purchase order', () => {
+  it('reports what is still due, what is over, and what is not on the order', async () => {
+    await request(ctx.app).post('/api/purchase-orders').set(auth(ctx.token))
+      .send({ id: 'PO-CHK', supplier: 'ACME', lines: [{ boxType: 'BT-PO', qty: 2 }] });
+    const recv = (tags: string[]) => request(ctx.app).post('/api/gate/receive').set(auth(ctx.token))
+      .send({ gate: 77, tags, boxType: 'BT-PO', poId: 'PO-CHK', employeeId: undefined });
+
+    const first = await recv(['CHK-1']);
+    expect(first.status).toBe(200);
+    expect(first.body.po.lines[0]).toMatchObject({ qty: 2, received: 1, remaining: 1 });
+
+    const second = await recv(['CHK-2', 'CHK-3']);
+    expect(second.body.po.lines[0]).toMatchObject({ qty: 2, received: 3, remaining: 0 });
+    expect(second.body.po.over).toEqual([{ boxType: 'BT-PO', count: 1 }]);
+  });
+
+  it('refuses a closed order', async () => {
+    await request(ctx.app).post('/api/purchase-orders/PO-CHK/close').set(auth(ctx.token));
+    const res = await request(ctx.app).post('/api/gate/receive').set(auth(ctx.token))
+      .send({ gate: 77, tags: ['CHK-9'], boxType: 'BT-PO', poId: 'PO-CHK' });
+    expect(res.status).toBe(409);
   });
 });
