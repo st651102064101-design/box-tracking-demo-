@@ -290,6 +290,18 @@ export const warehouse3dSettings = pgTable('warehouse_3d_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** A supplier purchase order: what should arrive, by box type and quantity. */
+export const purchaseOrders = pgTable('purchase_orders', {
+  id: text('id').primaryKey(),
+  supplier: text('supplier').notNull().default(''),
+  poDate: text('po_date'),
+  status: text('status').notNull().default('open'),
+  lines: jsonb('lines').notNull().default([]),
+  createdBy: text('created_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Single row: which hardware kinds this installation uses. See schema.sql. */
 export const deviceKinds = pgTable('device_kinds', {
   id: integer('id').primaryKey(),

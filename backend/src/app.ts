@@ -20,6 +20,7 @@ import { gatePrefsRouter } from './routes/gatePrefs.js';
 import { uiPrefsRouter } from './routes/uiPrefs.js';
 import { rolesRouter } from './routes/roles.js';
 import { brandingRouter } from './routes/branding.js';
+import { purchaseOrdersRouter } from './routes/purchaseOrders.js';
 import { systemRouter } from './routes/system.js';
 import { shipPlansRouter } from './routes/ship-plans.js';
 import { lprRouter } from './routes/lpr.js';
@@ -148,6 +149,7 @@ export function createApp() {
   app.use('/api/ui-prefs', uiPrefsRouter);
   app.use('/api/roles', rolesRouter);
   app.use('/api/system', systemRouter);
+  app.use('/api/purchase-orders', purchaseOrdersRouter);
 
   app.use(notFound);
   app.use(errorHandler);

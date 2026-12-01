@@ -294,6 +294,18 @@ CREATE TABLE IF NOT EXISTS device_kinds (
 );
 INSERT INTO device_kinds (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
+-- Purchase orders from suppliers: what should arrive, by box type and quantity.
+CREATE TABLE IF NOT EXISTS purchase_orders (
+  id          TEXT PRIMARY KEY,
+  supplier    TEXT NOT NULL DEFAULT '',
+  po_date     DATE,
+  status      TEXT NOT NULL DEFAULT 'open',
+  lines       JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_by  TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- The one system this installation is running as (gate1, gate2, gate3,
 -- rfidgate, inventory, full). Shared by the web app and every PDA, so one
 -- choice on the web is what the handhelds follow.
