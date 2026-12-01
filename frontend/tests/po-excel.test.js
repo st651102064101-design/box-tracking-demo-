@@ -84,4 +84,10 @@ describe('purchase orders from Excel', () => {
     expect(html).toContain('id="poRequester"');
     expect(html).toContain('requestedBy:val(');
   });
+
+  it('picking a PO fills the supplier and the box type from it', () => {
+    expect(html).toContain('function poPicked(');
+    expect(html).toContain("addEventListener('change',poPicked)");
+    expect(html).toContain('data-po-type=');
+  });
 });

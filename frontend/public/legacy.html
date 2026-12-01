@@ -14859,7 +14859,17 @@ function renderPOs(){
   sel.innerHTML='<option value="">— ไม่อ้าง PO —</option>'+poOpen.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.id)+' · '+esc(p.supplier||'-')+'</option>';}).join('');
   if(keep)sel.value=keep;
   var cur=poOpen.find(function(p){return p.id===sel.value;});
-  $('#poList').innerHTML=cur?cur.lines.map(function(l){return esc(typeName(l.boxType))+' × '+l.qty;}).join(' · '):(poOpen.length?'เลือก PO เพื่อดูรายการที่สั่ง':'ยังไม่มี PO ที่เปิดอยู่');
+  $('#poList').innerHTML=cur?cur.lines.map(function(l){return '<button type="button" class="btn ghost sm" data-po-type="'+esc(l.boxType)+'">'+esc(typeName(l.boxType))+' × '+l.qty+'</button>';}).join(' '):(poOpen.length?'เลือก PO เพื่อดูรายการที่สั่ง':'ยังไม่มี PO ที่เปิดอยู่');
+}
+/* Picking a PO fills what the PO already knows: the supplier, and the box
+   type when it has only one. Lines can still be tapped to choose another. */
+function poPicked(){
+  var cur=poOpen.find(function(p){return p.id===val('rcvPO');});
+  if(cur){
+    if(cur.supplier&&!val('rcvSupplier').trim())setv('rcvSupplier',cur.supplier);
+    if(cur.lines.length===1)setv('rcvType',cur.lines[0].boxType);
+  }
+  renderPOs();
 }
 var poImportState=null;
 function poJson(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||('HTTP '+r.status));return d;});}
@@ -15027,7 +15037,8 @@ function closePO(){
 }
 $('#btnPONew').onclick=openNewPO;
 $('#btnPOClose').onclick=closePO;
-$('#rcvPO').addEventListener('change',renderPOs);
+$('#rcvPO').addEventListener('change',poPicked);
+$('#poList').addEventListener('click',function(e){var b=e.target.closest('[data-po-type]');if(b)setv('rcvType',b.getAttribute('data-po-type'));});
 window.openNewPO=openNewPO;window.closePO=closePO;
 
 function renderReceive(){
