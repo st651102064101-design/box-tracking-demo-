@@ -65,6 +65,7 @@ describe('the quick purchase order pop-up', () => {
     expect(modal).toContain('id="pqChoice"');
     expect(modal).toContain("$('#pqChooseManual').onclick");
     expect(modal).toContain("$('#pqChooseExcel').onclick");
+    expect(modal).toContain("$('#poImportFile').click();};");
   });
 
   it('numbers the next PO after the highest one of that day', () => {

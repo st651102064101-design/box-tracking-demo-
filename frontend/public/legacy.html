@@ -15497,7 +15497,7 @@ function pqOpenModal(){
   $('#pqBuyer').addEventListener('input',showBuyer);
   $('#pqId').addEventListener('input',function(){pqIdTouched=true;showId();});
   $('#pqChooseManual').onclick=function(){pqSetMode('manual');setTimeout(function(){var f=$('#pqSupplier');if(f)f.focus();},50);};
-  $('#pqChooseExcel').onclick=function(){pqSetMode('excel');};
+  $('#pqChooseExcel').onclick=function(){pqSetMode('excel');$('#poImportFile').click();};
   $('#pqModeManual').onclick=function(){pqSetMode('manual');};
   $('#pqModeExcel').onclick=function(){pqSetMode('excel');};
   $('#poPick').onclick=function(){$('#poImportFile').click();};
