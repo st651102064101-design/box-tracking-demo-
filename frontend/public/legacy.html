@@ -2400,7 +2400,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 <script src="/legacy-sync.js"></script>
 <script src="/pda-device.js?v=20261127-1"></script>
 <script src="/overdue.js?v=20261126"></script>
-<script src="/systems.js?v=20261130-3"></script>
+<script src="/systems.js?v=20261201-1"></script>
 <script src="/gate-view.js?v=20261127-7"></script>
 <script src="/loc-labels.js?v=20261130-1"></script>
 <script src="/readiness.js?v=20261130-5"></script>
@@ -2497,6 +2497,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
   <button data-tab="overview" class="active" title="ภาพรวม"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg></span></span><span class="navlbl">ภาพรวม</span></button>
   <button data-tab="gate" class="sys-hidden" title="ประตู"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18M14 12h.01"/></svg></span></span><span class="navlbl">ประตู</span></button>
   <button data-tab="gateout" title="ประตูขาออก"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5 17 7M9 7h8v8"/></svg></span></span><span class="navlbl">ประตูขาออก</span></button>
+  <button data-tab="receive" title="รับเข้า"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span></span><span class="navlbl">รับเข้า</span></button>
   <button data-tab="gatein" title="ประตูขาเข้า"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8h6a4 4 0 0 1 0 8H7M9 8 6 5M9 8l-3 3"/></svg></span></span><span class="navlbl">ประตูขาเข้า</span></button>
   <button data-tab="inventory" title="คลังกล่อง"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v10l8 4 8-4V7Z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg></span></span><span class="navlbl">คลังกล่อง</span></button>
   <button data-tab="track" title="ติดตามกล่อง"><span class="ico"><span class="svgi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.3"/><circle cx="12" cy="12" r="3.3"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></span></span><span class="navlbl">ติดตามกล่อง</span></button>
@@ -3330,6 +3331,29 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
     </div>
   </div>
 
+</section>
+
+<section class="tab" id="tab-receive">
+  <div class="hero">
+    <div class="eyebrow reveal">ของใหม่</div>
+    <h1 class="h-title reveal d1">รับเข้าคลัง</h1>
+    <p class="h-sub reveal d2">ยิงหรือพิมพ์บาร์โค้ดของใหม่ บาร์โค้ดที่ยังไม่มีในระบบจะลงทะเบียนให้ แล้วเข้าคลังรอจัดเก็บ ของที่ลูกค้าส่งกลับให้ใช้หน้ารับคืน</p>
+  </div>
+  <div class="card reveal" style="padding:20px;">
+    <div class="grid g2">
+      <div class="field"><label>ประตูที่รับของ</label><select id="rcvGate"></select></div>
+      <div class="field"><label>ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)</label><select id="rcvType"></select></div>
+    </div>
+    <div class="field"><label>ซัพพลายเออร์ (ถ้ามี)</label><input id="rcvSupplier" autocomplete="off"></div>
+    <div class="field"><label>บาร์โค้ด</label>
+      <div class="inv-scan-bar"><input id="rcvScan" placeholder="ยิงบาร์โค้ด แล้วกด Enter" autocomplete="off"><button type="button" class="btn pos sm" id="btnRcvAdd">เพิ่ม</button></div></div>
+    <div id="rcvList"></div>
+    <div id="rcvResult"></div>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button type="button" class="btn gray" id="btnRcvClear">ล้างรายการ</button>
+      <button type="button" class="btn accent" id="btnRcvSave" disabled>ยืนยันรับเข้า</button>
+    </div>
+  </div>
 </section>
 
 <!-- ===================== INVENTORY ===================== -->
@@ -6863,7 +6887,7 @@ function switchTab(name){
   /* "Home" (logo, default page) means the home of the system in use. */
   if(name==='overview'&&!window.Systems.allowsTab(currentSystem(),name))name=window.Systems.home(currentSystem());
   if(!window.Systems.allowsTab(currentSystem(),name)){toast('ไม่มีในระบบนี้','กด "เปลี่ยนระบบ" มุมขวาบนเพื่อใช้ฟีเจอร์นี้','info');return;}
-  var tabPerms={overview:['dashboard.view'],gateout:['gate.out'],gatein:['gate.in'],inventory:['box.view'],track:['box.view'],setup:['setting.view'],gate:['gate.in','gate.out']};
+  var tabPerms={overview:['dashboard.view'],gateout:['gate.out'],receive:['box.create'],gatein:['gate.in'],inventory:['box.view'],track:['box.view'],setup:['setting.view'],gate:['gate.in','gate.out']};
   if(RBAC.loaded&&RBAC.available&&tabPerms[name]&&!hasAnyPerm.apply(null,tabPerms[name])){toast('ไม่มีสิทธิ์เข้าถึง','บัญชีนี้ไม่มีสิทธิ์เปิดหน้านี้','err');return;}
   /* Scroll to top BEFORE swapping which .tab is visible, and with no smooth
      animation — otherwise the operator sees the old (possibly scrolled-way-
@@ -6908,6 +6932,7 @@ function switchTab(name){
   if(tab&&!motionRan)$all('.reveal',tab).forEach(function(el){el.classList.add('in');});
   if(name==='gateout'){setTimeout(function(){if(requireGateSetup('out'))return;if(requireCustomerSetup())return;var r=$('#outRecorder');if(r&&!r.value)r.value=USER;refreshGateDisplays();if(enteringGateOut){applyGateOutEntryMode(uiPrefGet('gateOutMode','manual'),false);}},300);}
   if(name==='gatein'){setTimeout(function(){if(requireGateSetup('in'))return;applyGateInEntryMode(uiPrefGet('gateInEntryMode','manual'),false);var r=$('#inRecorder');if(r&&!r.value)r.value=USER;refreshGateDisplays();},300);}
+  if(name==='receive'){renderReceive();setTimeout(function(){var s=$('#rcvScan');if(s)s.focus();},200);}
   if(name==='inventory'){setTimeout(function(){var s=$('#schInv');if(s)s.focus();},300);}
   if(name==='track'){setTimeout(function(){$('#scanTrack').focus();},300);}
   if(name==='overview'){restoreReportsPanelState();}
@@ -8650,6 +8675,9 @@ function applySystem(){
   window.Systems.features.forEach(function(f){root.classList.toggle('no-'+f,!featureOn(id,f));});
   $all('#nav button[data-tab]').forEach(function(b){b.classList.toggle('sys-hidden',!window.Systems.inMenu(id,b.dataset.tab));});
   $all('.stab').forEach(function(b){b.classList.toggle('sys-hidden',!window.Systems.allowsStab(id,b.dataset.stab));});
+  /* With a separate Receive page, the inbound page is only for returns. */
+  var back=$('#nav button[data-tab="gatein"]');
+  if(back){var backText=window.Systems.allowsTab(id,'receive')?'รับคืน':'ประตูขาเข้า';back.title=backText;var bl=back.querySelector('.navlbl');if(bl)bl.textContent=backText;}
   var home=$('#nav button[data-tab="overview"]');
   if(home){var text=window.Systems.label(id,'overview');home.title=text;var lbl=home.querySelector('.navlbl');if(lbl)lbl.textContent=text;}
   var inv=$('#tab-inventory .h-sub');
@@ -14775,12 +14803,54 @@ window.isFlaggedBox=isFlaggedBox;
 function scanIn(tag){var raw=(tag||val('scanIn')).trim();tag=resolveTag(raw);if(!tag)return;
   var b=S.boxes[tag];
   if(!b){$('#resultIn').innerHTML='<div class="banner bad">ไม่พบกล่อง '+esc(tag)+(looksThaiGarbled(raw)?' — คีย์บอร์ดอาจอยู่โหมดภาษาไทย กรุณาเปลี่ยนเป็นภาษาอังกฤษแล้วสแกนใหม่':'')+'</div>';setv('scanIn','');return;}
+  if(b.status==='pending'&&window.Systems.allowsTab(currentSystem(),'receive')){$('#resultIn').innerHTML='<div class="banner warn">'+esc(tag)+' ยังไม่เคยจ่ายออก — ใช้หน้ารับเข้า</div>';setv('scanIn','');return;}
   if(b.status==='warehouse'){$('#resultIn').innerHTML='<div class="banner warn">'+esc(tag)+' อยู่ในคลังอยู่แล้ว</div>';setv('scanIn','');return;}
   if(isFlaggedBox(b)){$('#resultIn').innerHTML='<div class="banner warn">'+esc(tag)+' ถูกพักหรือชำรุดอยู่ — ปลดสถานะที่หน้าคลังกล่องก่อน</div>';setv('scanIn','');return;}
   if(pendingIn.indexOf(tag)<0){pendingIn.push(tag);inConditionMap[tag]=inConditionMap[tag]||'good';}
   setv('scanIn','');renderInResult();$('#scanIn').focus();
 }
 window.scanIn=scanIn;
+
+/* ── รับเข้า: new goods. The server registers unknown barcodes; boxes that are
+   out or already in stock are refused there. ── */
+var rcvCodes=[];
+function renderReceive(){
+  var gates=allGateNums(),g=$('#rcvGate'),t=$('#rcvType');if(!g||!t)return;
+  var keepG=g.value,keepT=t.value;
+  g.innerHTML=gates.map(function(n){return '<option value="'+n+'">ประตู '+n+' · '+esc(whName(gateWh(n)))+'</option>';}).join('');
+  if(keepG)g.value=keepG;else{var mine=fixedGatesRef().in;if(mine)g.value=String(mine);}
+  t.innerHTML=Object.values(S.boxtypes||{}).map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.name||x.id)+'</option>';}).join('');
+  if(keepT)t.value=keepT;
+  $('#rcvList').innerHTML=rcvCodes.length?'<div class="c2-label">รายการรับเข้า · <span class="c2-count">'+rcvCodes.length+'</span> ใบ</div><div class="chiplist">'
+    +rcvCodes.map(function(c){return '<span class="chip2"><span><span class="c2-tag">'+esc(c)+'</span><span class="c2-type"> · '+(S.boxes[c]?'มีในระบบแล้ว':'กล่องใหม่')+'</span></span><button type="button" class="btn sm ghost" data-rcv-del="'+esc(c)+'" title="เอาออก" aria-label="เอาออก" style="margin-left:8px;padding:2px 9px;">×</button></span>';}).join('')+'</div>':'';
+  $('#btnRcvSave').disabled=!rcvCodes.length;
+}
+function rcvAdd(value){
+  var raw=(typeof value==='string'?value:val('rcvScan')).trim();if(!raw)return;
+  var known=resolveTag(raw),code=S.boxes[known]?known:raw.toUpperCase();
+  if(rcvCodes.indexOf(code)<0)rcvCodes.push(code);
+  setv('rcvScan','');$('#rcvResult').innerHTML='';renderReceive();$('#rcvScan').focus();
+}
+function rcvSave(){
+  var btn=$('#btnRcvSave');if(!rcvCodes.length||btn.disabled)return;
+  btn.disabled=true;
+  var body={tags:rcvCodes.slice(),gate:Number(val('rcvGate')),boxType:val('rcvType')||undefined,supplier:val('rcvSupplier').trim()||undefined,recorder:USER,platform:'web'};
+  apiFetch('/api/gate/receive',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)})
+    .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||('HTTP '+r.status));return d;});})
+    .then(function(d){
+      rcvCodes=[];renderReceive();
+      $('#rcvResult').innerHTML='<div class="banner '+(d.rejected.length?'warn':'info')+'">รับเข้าแล้ว '+d.count+' ใบ · รอจัดเก็บ'+(d.rejected.length?' · ไม่รับ: '+esc(d.rejected.join(', ')):'')+'</div>';
+      syncNow();
+    })
+    .catch(function(e){btn.disabled=false;$('#rcvResult').innerHTML='<div class="banner bad">'+esc(e.message)+'</div>';});
+}
+$('#btnRcvAdd').onclick=function(){rcvAdd();};
+$('#rcvScan').addEventListener('keydown',function(e){if(e.key==='Enter')rcvAdd();});
+autoScanBind($('#rcvScan'),rcvAdd);
+$('#btnRcvSave').onclick=rcvSave;
+$('#btnRcvClear').onclick=function(){rcvCodes=[];$('#rcvResult').innerHTML='';renderReceive();};
+$('#rcvList').addEventListener('click',function(e){var b=e.target.closest('[data-rcv-del]');if(!b)return;rcvCodes=rcvCodes.filter(function(c){return c!==b.getAttribute('data-rcv-del');});renderReceive();});
+window.renderReceive=renderReceive;
 var inConditionMap={};
 function setInCondition(t,v){inConditionMap[t]=v;}
 window.setInCondition=setInCondition;
@@ -16496,7 +16566,7 @@ window.rbacBoot=rbacBoot;
    รวมถึง API ยังตรวจสิทธิ์ของตัวเอง จึงไม่ควรทำให้ปุ่มหลักหายจากแถบเมนู. */
 function applyPermVisibility(){
   if(!RBAC.loaded)return;
-  var navRules={overview:'dashboard.view',gateout:'gate.out',gatein:'gate.in',inventory:'box.view',track:'box.view',setup:'setting.view',emp:'employee.view',report:'report.view'};
+  var navRules={overview:'dashboard.view',gateout:'gate.out',receive:'box.create',gatein:'gate.in',inventory:'box.view',track:'box.view',setup:'setting.view',emp:'employee.view',report:'report.view'};
   /* A frontend/backend version mismatch must leave navigation usable. The
      backend remains the authority for protected API calls. */
   if(!RBAC.available){
@@ -23970,6 +24040,7 @@ document.addEventListener('change',function(e){
   /* Box dialog and stock filters still mixed Thai into English mode. */
   (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})({"ติดตามกล่องนี้": "Track this box", "ตีกล่องหาย": "Mark as lost", "ล้างตัวกรอง": "Clear filters", "ยังไม่มีรายการทั้งหมด": "No records yet", "ประวัติ RFID / LPR": "Movement history", "ข้อมูลกล่อง": "Box info"});
   (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})({"พิมพ์บาร์โค้ดป้ายตำแหน่งนี้":"Print this location's barcode label","แก้ไขแร็ค":"Edit rack","พิมพ์":"Print","ไม่มีตำแหน่งให้พิมพ์":"No locations to print","ชั้นวางกล่อง":"Box shelving","พิมพ์ป้ายทั้งแร็คนี้":"Print labels for this rack","บาร์โค้ดตำแหน่ง":"Location barcode","แก้ไขตำแหน่ง":"Edit position","ลากเพื่อหมุน · เลื่อนเพื่อซูม · คลิกช่องเพื่อดูและพิมพ์บาร์โค้ด":"Drag to rotate · scroll to zoom · click a slot to view and print its barcode","มุมมองภายในคลัง":"Inside the warehouse"});
+  (function(more){Object.keys(more).forEach(function(k){if(!EXACT.hasOwnProperty(k))EXACT[k]=more[k];});})({"รับเข้า": "Receive", "ของใหม่": "New goods", "รับเข้าคลัง": "Receive into warehouse", "ยิงหรือพิมพ์บาร์โค้ดของใหม่ บาร์โค้ดที่ยังไม่มีในระบบจะลงทะเบียนให้ แล้วเข้าคลังรอจัดเก็บ ของที่ลูกค้าส่งกลับให้ใช้หน้ารับคืน": "Scan or type the barcodes of new goods. Unknown barcodes are registered, then taken into the warehouse to await putaway. Use Return for goods customers send back", "ประตูที่รับของ": "Receiving gate", "ประเภทกล่อง (สำหรับบาร์โค้ดใหม่)": "Box type (for new barcodes)", "ซัพพลายเออร์ (ถ้ามี)": "Supplier (optional)", "ยิงบาร์โค้ด แล้วกด Enter": "Scan a barcode, then press Enter", "ยืนยันรับเข้า": "Confirm receive", "รายการรับเข้า ·": "To receive ·", "กล่องใหม่": "New box", "มีในระบบแล้ว": "Already on file", "รับคืน": "Return", "· มีในระบบแล้ว": "· Already on file", "· กล่องใหม่": "· New box", "ล้างรายการ": "Clear list", "เอาออก": "Remove"});
   var EXACT_KEYS = Object.keys(EXACT).sort(function(a,b){return b.length-a.length;});
   var FRAG_KEYS  = Object.keys(FRAG).sort(function(a,b){return b.length-a.length;});
 

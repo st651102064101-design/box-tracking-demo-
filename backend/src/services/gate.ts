@@ -8,13 +8,16 @@
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import type { DB } from '../db/client.js';
-import { boxes, customers, config, gates, events, doRecords, employees, warehouses, gatePendingReads } from '../db/schema.js';
+import { boxes, boxTypes, locations, customers, config, gates, events, doRecords, employees, warehouses, gatePendingReads } from '../db/schema.js';
 import { gateTypeOf } from '../lib/gateType.js';
 import { withStockLock } from '../lib/stockLock.js';
 import { boxSize, fitsSlot, tooBigMessage } from '../lib/boxFit.js';
 import { findSlot } from './boxFit.js';
 import { httpError } from '../middleware/error.js';
 import { resolveBoxesByCodes } from './rfid.js';
+import { epcTagCandidates } from '../lib/epcCodec.js';
+import { boxGeometryValues } from './warehouseGeometry.js';
+import { writeAuditLog } from './audit.js';
 
 const DAY = 86_400_000;
 const iso = () => new Date().toISOString();
@@ -330,6 +333,8 @@ export interface GateInInput {
   device?: string;
   /** Which client sent this — 'web' (PC) or 'pda' (handheld). */
   platform?: string;
+  /** 'return' refuses boxes that never left. */
+  kind?: 'return';
   /** One shelf position for the whole batch — see gateInLocationSchema.
    *  Omitted means "leave wherever it already was" (pending-putaway). Never
    *  applied to a tag that landed on hold/damage instead of warehouse: a
@@ -381,6 +386,12 @@ async function receiveIn(db: DB, input: GateInInput) {
     const detail = alreadyIn.map((row) => `${row.tag} (${IN_STOCK[row.status]})`).join(', ');
     const flagged = alreadyIn.every((row) => row.status !== 'warehouse');
     throw httpError(409, `รับเข้าไม่ได้: ${detail}`, flagged ? 'box_flagged' : 'box_already_in_warehouse');
+  }
+  if (input.kind === 'return') {
+    const fresh = canonicalTags.map((tag) => found.get(tag)!).filter((row) => !['out', 'lost'].includes(row.status));
+    if (fresh.length) {
+      throw httpError(409, `รับคืนไม่ได้: ${fresh.map((r) => r.tag).join(', ')} ยังไม่เคยจ่ายออก — ใช้เมนูรับเข้า`, 'not_a_return');
+    }
   }
   /* Conditions may be keyed by the box tag or by whatever code was scanned. */
   const conditionOf = new Map<string, 'hold' | 'damage'>();
@@ -541,4 +552,145 @@ async function receiveIn(db: DB, input: GateInInput) {
   await clearPending(db, gate, received);
 
   return { ok: true, received, unknown, count: received.length };
+}
+
+export interface GateReceiveInput {
+  tags: string[];
+  gate: number;
+  boxType?: string;
+  supplier?: string;
+  employeeId?: string;
+  recorder?: string;
+  plate?: string;
+  driver?: string;
+  device?: string;
+  platform?: string;
+  /** Account that sent it, for the audit log. */
+  actor: string;
+}
+
+/** What a barcode for a brand-new box may look like. */
+const NEW_TAG = /^[A-Z0-9][A-Z0-9._-]{1,63}$/;
+/** A long run of hex is a raw EPC read, not a barcode someone printed. */
+const RAW_EPC = /^[0-9A-F]{16,}$/;
+
+/**
+ * Receive new goods: boxes that have never been in the warehouse. A barcode
+ * the system does not know is registered with [boxType] and taken in at the
+ * same time; a registered box still 'pending' is simply taken in. Either way it
+ * lands in the warehouse with no shelf, i.e. awaiting putaway. Boxes that are
+ * out, lost or already in stock are refused and nothing in the batch changes —
+ * those belong to the Return screen or are already here.
+ */
+export function gateReceive(db: DB, input: GateReceiveInput) {
+  return withStockLock(() => receiveNew(db, input));
+}
+
+async function receiveNew(db: DB, input: GateReceiveInput) {
+  const { gate } = input;
+  const wh = await requireWarehouseOfGate(db, gate);
+  await requireGateAllows(db, gate, wh, 'in');
+  const { employeeId, recorder } = await resolveOperator(db, input.employeeId, input.recorder);
+  const codes = Array.from(new Set(input.tags.map((t) => t.trim()).filter(Boolean)));
+  const { resolved, missing } = await resolveBoxesByCodes(db, codes);
+
+  const all = await db.select({ tag: boxes.tag, status: boxes.status }).from(boxes);
+  const byUpper = new Map(all.map((r) => [r.tag.toUpperCase(), r]));
+  const shelfCodes = new Set((await db.select({ code: locations.code }).from(locations)).map((l) => l.code.toUpperCase()));
+
+  const pending = new Set<string>();
+  const notNew: string[] = [];
+  const fresh = new Set<string>();
+  const rejected: string[] = [];
+  const take = (tag: string, status: string) => {
+    if (status === 'pending') pending.add(tag);
+    else notNew.push(tag);
+  };
+  for (const row of resolved.values()) take(row.tag, row.status);
+  for (const code of missing) {
+    /* A text EPC carries the barcode; a numeric one carries nothing to name a box by. */
+    const decoded = epcTagCandidates(code)[0];
+    const tag = (decoded ?? code).toUpperCase();
+    const known = byUpper.get(tag);
+    if (known) take(known.tag, known.status);
+    else if (!NEW_TAG.test(tag) || (!decoded && RAW_EPC.test(tag)) || shelfCodes.has(tag)) rejected.push(code);
+    else fresh.add(tag);
+  }
+  if (notNew.length) {
+    throw httpError(409, `รับเข้าไม่ได้: ${[...new Set(notNew)].join(', ')} ไม่ใช่ของใหม่ — ถ้าลูกค้าส่งคืนให้ใช้เมนูรับคืน`, 'not_new_box');
+  }
+
+  let type: typeof boxTypes.$inferSelect | undefined;
+  if (fresh.size) {
+    if (!input.boxType) throw httpError(400, 'มีบาร์โค้ดใหม่ ต้องเลือกประเภทกล่องก่อน', 'box_type_required');
+    [type] = await db.select().from(boxTypes).where(eq(boxTypes.id, input.boxType));
+    if (!type || type.deletedAt) throw httpError(400, 'ไม่พบประเภทกล่องนี้ในระบบ', 'unknown_box_type');
+  }
+
+  const ts = iso();
+  const now = new Date(ts);
+  const supplier = input.supplier ?? '';
+  const trip = {
+    gate, wh, recorder, employeeId,
+    device: input.device ?? '', platform: input.platform ?? '',
+    plate: input.plate ?? '', driver: input.driver ?? '',
+    ...(supplier ? { supplier } : {}),
+  };
+  const location = { wh, zone: '', rack: '', shelf: '', slot: '', gate: null, ts };
+  const entry = { dir: 'in-new', ts, ...trip };
+  const received: string[] = [];
+
+  await db.transaction(async (tx) => {
+    const log = async (tag: string, boxTypeId: string | null) => {
+      await tx.insert(events).values({
+        ts: now,
+        platform: input.platform || null,
+        data: { ...entry, tag, type: boxTypeId, do: '', customer: '' },
+      });
+      received.push(tag);
+    };
+
+    for (const tag of fresh) {
+      const value = type!.value == null ? null : Number(type!.value);
+      const geometry = boxGeometryValues({}, { ...(type!.data as Record<string, unknown>), dim: type!.dim, name: type!.name }, null);
+      const history = [{ dir: 'reg', ts, recorder }, entry];
+      const size = {
+        widthCm: geometry.widthCm, heightCm: geometry.heightCm,
+        depthCm: geometry.depthCm, materialType: geometry.materialType,
+      };
+      await tx.insert(boxes).values({
+        tag, type: type!.id, value: value == null ? null : String(value), status: 'warehouse', cycles: 0,
+        labeled: true, slotId: null, ...size, location, history, lastSeenAt: now, updatedAt: now,
+        data: {
+          tag, type: type!.id, value, status: 'warehouse', cycles: 0, customer: '', do: '', po: '',
+          outGate: null, outWh: '', outAt: null, dueAt: null, location, lastSeenAt: ts, labeled: true,
+          slotId: null, ...size, history, ...(supplier ? { supplier } : {}),
+        },
+      });
+      await log(tag, type!.id);
+    }
+
+    for (const tag of pending) {
+      const [row] = await tx.select().from(boxes).where(eq(boxes.tag, tag));
+      const history = [...(Array.isArray(row.history) ? (row.history as unknown[]) : []), entry];
+      const data = {
+        ...(row.data as Record<string, unknown>),
+        status: 'warehouse', labeled: true, location, lastSeenAt: ts, history,
+        ...(supplier ? { supplier } : {}),
+      };
+      await tx.update(boxes)
+        .set({ status: 'warehouse', labeled: true, location, history, lastSeenAt: now, data, updatedAt: now })
+        .where(eq(boxes.tag, tag));
+      await log(tag, row.type);
+    }
+  });
+
+  for (const tag of fresh) {
+    await writeAuditLog(db, {
+      action: 'CREATE', actor: input.actor, itemId: tag, itemName: type!.name ?? tag,
+      before: null, after: { tag, type: type!.id, status: 'warehouse', ...(supplier ? { supplier } : {}) },
+    });
+  }
+  await clearPending(db, gate, received);
+  return { ok: true, received, created: [...fresh], rejected, count: received.length };
 }

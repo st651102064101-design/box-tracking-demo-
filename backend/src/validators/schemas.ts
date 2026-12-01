@@ -165,6 +165,23 @@ export const gateInSchema = z.object({
   location: gateInLocationSchema.optional(),
   /** Which client sent this — 'web' (PC) or 'pda' (handheld). Never defaulted server-side. */
   platform: z.enum(['web', 'pda']).optional(),
+  /** 'return' = the Return screen: only boxes that are out (or lost) come
+   *  back this way; never-received ones belong to Receive. Omitted keeps the
+   *  older accept-both behaviour for readers and integrations. */
+  kind: z.literal('return').optional(),
+});
+
+/** POST /api/gate/receive — new goods. An unknown barcode is registered. */
+export const gateReceiveSchema = z.object({
+  tags: z.array(z.string().min(1)).min(1, 'ต้องมีอย่างน้อย 1 กล่อง').max(500),
+  gate: z.number().int().positive(),
+  boxType: z.string().trim().optional(),
+  supplier: z.string().trim().max(160).optional(),
+  employeeId: z.string().optional(),
+  recorder: z.string().optional(),
+  plate: z.string().optional(),
+  driver: z.string().optional(),
+  platform: z.enum(['web', 'pda']).optional(),
 });
 
 /* ─── ตรวจนับ (cycle count) ────────────────────────────────────────────────*/

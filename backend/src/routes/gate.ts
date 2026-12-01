@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db/client.js';
-import { gateOut, gateIn } from '../services/gate.js';
-import { gateOutSchema, gateInSchema } from '../validators/schemas.js';
+import { gateOut, gateIn, gateReceive } from '../services/gate.js';
+import { gateOutSchema, gateInSchema, gateReceiveSchema } from '../validators/schemas.js';
 import { asyncHandler } from '../middleware/error.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { bump } from '../lib/bus.js';
@@ -50,6 +50,18 @@ gateRouter.post(
     /* A handheld scan has to reach the dashboards too, and it never goes
        through PUT /api/state — so the notification belongs here as well. */
     bump(req.get('X-Client-Id'));
+    res.json(result);
+  }),
+);
+
+/* New goods can register boxes, so it needs the right to create them. */
+gateRouter.post(
+  '/receive',
+  requirePermission('box.create'),
+  asyncHandler(async (req, res) => {
+    const input = gateReceiveSchema.parse(req.body);
+    const result = await gateReceive(getDb(), { ...input, device: deviceOf(req), actor: deviceOf(req) });
+    bump(req.get('X-Client-Id'), 'warehouse3d');
     res.json(result);
   }),
 );

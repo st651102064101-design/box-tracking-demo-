@@ -36,7 +36,7 @@
     /* Stock, plus inbound and outbound by hand or Excel. No FX9600/LPR gate. */
     inventory: {
       name: 'Inventory', home: 'overview',
-      tabs: ['overview', 'gateout', 'gatein', 'inventory', 'track', 'reports', 'setup'],
+      tabs: ['overview', 'gateout', 'receive', 'gatein', 'inventory', 'track', 'reports', 'setup'],
       labels: { overview: 'ภาพรวม' },
       without: ['plateReport', 'lpr', 'rfid'],
       modes: { in: ['manual', 'excel'], out: ['manual', 'excel'] },
