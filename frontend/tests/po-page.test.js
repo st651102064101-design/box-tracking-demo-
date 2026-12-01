@@ -8,17 +8,19 @@ vm.runInNewContext(read('../public/systems.js'), sandbox);
 const S = sandbox.window.Systems;
 const html = read('../public/legacy.html');
 
-describe('the quick purchase order page', () => {
-  it('is offered by Inventory only', () => {
-    expect(S.allowsTab('inventory', 'po')).toBe(true);
-    for (const id of ['full', 'rfidgate', 'gate1', 'gate2', 'gate3']) expect(S.allowsTab(id, 'po')).toBe(false);
+describe('the quick purchase order pop-up', () => {
+  it('opens from the receive page and is not a menu of its own', () => {
+    expect(html).toContain('id="irNewPo"');
+    expect(html).toContain('function pqOpenModal(');
+    expect(html).toContain('if(go)go.onclick=pqOpenModal;');
+    expect(html).not.toContain('data-tab="po"');
+    expect(html).not.toContain('id="tab-po"');
+    expect(S.allowsTab('inventory', 'po')).toBe(false);
   });
 
-  it('has a menu button, a page and a way there from receiving', () => {
-    expect(html).toContain('data-tab="po"');
-    expect(html).toContain('id="tab-po"');
-    expect(html).toContain('id="irNewPo"');
-    expect(html).toContain("po:'master.manage'");
+  it('offers suppliers only, and shows who is ordering', () => {
+    expect(html).toContain('filter(isSupplierKind).map(function(c){return c.name;})');
+    expect(html).toContain('id="pqBuyerShow"');
   });
 
   it('numbers the next PO after the highest one of that day', () => {

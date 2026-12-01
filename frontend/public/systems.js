@@ -36,7 +36,7 @@
     /* Stock, plus inbound and outbound by hand or Excel. No FX9600/LPR gate. */
     inventory: {
       name: 'Inventory', home: 'overview',
-      tabs: ['overview', 'gateout', 'po', 'receive', 'gatein', 'inventory', 'track', 'reports', 'setup'],
+      tabs: ['overview', 'gateout', 'receive', 'gatein', 'inventory', 'track', 'reports', 'setup'],
       labels: { overview: 'ภาพรวม' },
       without: ['plateReport', 'lpr', 'rfid'],
       modes: { in: ['manual', 'excel'], out: ['manual', 'excel'] },
@@ -87,7 +87,7 @@
     name: function (id) { return get(id).name; },
     home: function (id) { return get(id).home; },
     /** The "gate" page exists only in the systems that list it. */
-    allowsTab: function (id, tab) { var t = get(id).tabs; return t ? t.indexOf(tab) >= 0 : tab !== 'gate' && tab !== 'po'; },
+    allowsTab: function (id, tab) { var t = get(id).tabs; return t ? t.indexOf(tab) >= 0 : tab !== 'gate'; },
     inMenu: function (id, tab) { return this.allowsTab(id, tab) && (get(id).hidden || []).indexOf(tab) < 0; },
     unattended: function (id) { return !!get(id).unattended; },
     allowsStab: function (id, stab) { var t = get(id).stabs; return !t || t.indexOf(stab) >= 0; },
