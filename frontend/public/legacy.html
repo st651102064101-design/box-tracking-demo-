@@ -3362,7 +3362,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
   <div class="rcv-steps">
     <div class="card rcv-step reveal">
       <div class="rcv-step-hd"><span class="rcv-num">1</span><div><b>ใบสั่งซื้อ</b><small>ไม่บังคับ — ถ้ามี ระบบจะเทียบยอดให้</small></div></div>
-      <div class="row" style="gap:8px;flex-wrap:nowrap;"><select id="rcvPO" style="flex:1;min-width:0;"></select>
+      <div class="row" style="gap:8px;flex-wrap:nowrap;"><input id="rcvPO" list="rcvPOList" placeholder="พิมพ์เลขที่ PO หรือเลือกจากรายการ" autocomplete="off" style="flex:1;min-width:0;"><datalist id="rcvPOList"></datalist>
         <button type="button" class="btn ghost sm" id="btnPONew">+ สร้าง PO</button>
         <button type="button" class="btn ghost sm" id="btnPOClose">ปิด PO</button></div>
       <div id="poList" class="rcv-po-lines muted small"></div>
@@ -14855,16 +14855,17 @@ function loadPOs(){
     .then(function(d){poOpen=(d&&d.items)||[];renderPOs();}).catch(function(){});
 }
 function renderPOs(){
-  var sel=$('#rcvPO');if(!sel)return;var keep=sel.value;
-  sel.innerHTML='<option value="">— ไม่อ้าง PO —</option>'+poOpen.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.id)+' · '+esc(p.supplier||'-')+'</option>';}).join('');
-  if(keep)sel.value=keep;
-  var cur=poOpen.find(function(p){return p.id===sel.value;});
+  var inp=$('#rcvPO');if(!inp)return;
+  var dl=$('#rcvPOList');if(dl)dl.innerHTML=poOpen.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.supplier||'-')+'</option>';}).join('');
+  var cur=poOpen.find(function(p){return p.id===inp.value.trim();});
   $('#poList').innerHTML=cur?cur.lines.map(function(l){return '<button type="button" class="btn ghost sm" data-po-type="'+esc(l.boxType)+'">'+esc(typeName(l.boxType))+' × '+l.qty+'</button>';}).join(' '):(poOpen.length?'เลือก PO เพื่อดูรายการที่สั่ง':'ยังไม่มี PO ที่เปิดอยู่');
 }
 /* Picking a PO fills what the PO already knows: the supplier, and the box
    type when it has only one. Lines can still be tapped to choose another. */
+/* The PO typed in the field, only when it is one of the open POs. */
+function poIdTyped(){var t=val('rcvPO').trim();var p=poOpen.find(function(x){return x.id===t;});return p?p.id:'';}
 function poPicked(){
-  var cur=poOpen.find(function(p){return p.id===val('rcvPO');});
+  var cur=poOpen.find(function(p){return p.id===val('rcvPO').trim();});
   if(cur){
     if(cur.supplier&&!val('rcvSupplier').trim())setv('rcvSupplier',cur.supplier);
     if(cur.lines.length===1)setv('rcvType',cur.lines[0].boxType);
@@ -15029,7 +15030,7 @@ function openNewPO(){
   };
 }
 function closePO(){
-  var id=val('rcvPO');if(!id)return toast('เลือก PO ก่อน',null,'err');
+  var id=poIdTyped();if(!id)return toast('เลือก PO ที่เปิดอยู่ก่อน',null,'err');
   apiFetch('/api/purchase-orders/'+encodeURIComponent(id)+'/close',{method:'POST',headers:authHeaders()})
     .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||('HTTP '+r.status));return d;});})
     .then(function(){toast('ปิด PO แล้ว',id,'ok');return loadPOs();})
@@ -15087,7 +15088,7 @@ $('#btnRcvNewType').onclick=rcvNewType;
 function rcvSave(){
   var btn=$('#btnRcvSave');if(!rcvCodes.length||btn.disabled)return;
   btn.disabled=true;
-  var body={tags:rcvCodes.slice(),gate:Number(val('rcvGate')),boxType:val('rcvType')||undefined,supplier:val('rcvSupplier').trim()||undefined,poId:val('rcvPO')||undefined,recorder:USER,platform:'web'};
+  var body={tags:rcvCodes.slice(),gate:Number(val('rcvGate')),boxType:val('rcvType')||undefined,supplier:val('rcvSupplier').trim()||undefined,poId:poIdTyped()||undefined,recorder:USER,platform:'web'};
   apiFetch('/api/gate/receive',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)})
     .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||('HTTP '+r.status));return d;});})
     .then(function(d){
