@@ -15,6 +15,12 @@ import 'package:smarttrace_pda/services/rfid_service.dart';
 class FakeApi extends ApiClient {
   FakeApi() : super(baseUrl: 'http://test');
 
+  /// Tests run as a non-Inventory system unless they say otherwise.
+  @override
+  Future<String> activeSystemId() async => 'full';
+  @override
+  Future<List<Map<String, dynamic>>> listItems() async => [];
+
   Map<String, dynamic> state = {};
   final List<Map<String, dynamic>> gateInCalls = [];
   final List<Map<String, dynamic>> gateOutCalls = [];

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/app_controller.dart';
@@ -26,6 +27,11 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
   late final AppController _c;
   final _supplier = TextEditingController();
   final _supplierFocus = FocusNode();
+  /// Inventory only: the item that goes into each new box, and how many.
+  final _itemName = TextEditingController();
+  final _itemQty = TextEditingController(text: '1');
+  final _itemFocus = FocusNode();
+  final _itemQtyFocus = FocusNode();
   String? _type;
   bool _saving = false;
   /// The new-type dialog is open: the scanner must not type into it.
@@ -52,7 +58,14 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     _supplierFocus.addListener(() {
       if (mounted) setState(() {});
     });
+    _itemFocus.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _itemQtyFocus.addListener(() {
+      if (mounted) setState(() {});
+    });
     unawaited(_loadPos());
+    unawaited(_c.loadInventoryItems());
   }
 
   /// Offline or failing, the picker just stays empty — receiving still works.
@@ -68,6 +81,10 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
   @override
   void dispose() {
     _supplier.dispose();
+    _itemName.dispose();
+    _itemQty.dispose();
+    _itemFocus.dispose();
+    _itemQtyFocus.dispose();
     _supplierFocus.dispose();
     _c.rfid.stopInventory();
     super.dispose();
@@ -108,6 +125,12 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
         {'epc': epc, if (c.receiveTagNames[epc] != null) 'code': c.receiveTagNames[epc]!},
     ];
     if ((tags.isEmpty && items.isEmpty) || _saving) return;
+    final newTags = tags.where((t) => c.S?.box(t) == null).toList();
+    final itemQty = int.tryParse(_itemQty.text.trim()) ?? 1;
+    if (c.inventoryMode && newTags.isNotEmpty && _itemName.text.trim().isEmpty) {
+      setState(() => _error = 'เลือกรายการที่อยู่ในกล่องใหม่ก่อน');
+      return;
+    }
     final types = _types(c);
     final type = _type ?? (types.length == 1 ? types.single.key : null);
     if (type == null &&
@@ -145,6 +168,19 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
               '${named.isEmpty ? '' : ' · $named'}'
               '${rejected.isEmpty ? '' : ' · ไม่รับ: $rejected'}',
           rejected.isEmpty ? ResultKind.ok : ResultKind.warn);
+      if (c.inventoryMode && newTags.isNotEmpty) {
+        // The boxes are already received; a failure here only leaves the
+        // contents to be set on the web, so it must not queue the batch again.
+        try {
+          final id = await c.itemIdFor(_itemName.text);
+          for (final t in newTags) {
+            await c.api.putBoxItems(t, [{'itemId': id, 'qty': itemQty}]);
+          }
+        } catch (_) {
+          c.toastMsg('ใส่รายการในกล่องไม่สำเร็จ', 'ตั้งรายการให้กล่องใหม่บนเว็บ',
+              ResultKind.warn);
+        }
+      }
       c.clearReceiveCodes();
       unawaited(c.refresh());
     } catch (e) {
@@ -279,6 +315,8 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     return ScanCapture(
       enabled: (!isRfid || pairing != null) &&
           !_supplierFocus.hasFocus &&
+          !_itemFocus.hasFocus &&
+          !_itemQtyFocus.hasFocus &&
           !_saving &&
           !_addingType,
       onScan: (raw) => c.receivePairEpc != null
@@ -345,6 +383,25 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
+                  if (c.inventoryMode) ...[
+                    Caption(loc.t('รายการที่อยู่ในกล่องใหม่')),
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: const Key('rcvItemName'),
+                      focusNode: _itemFocus,
+                      controller: _itemName,
+                      decoration: pdaInput(loc.t('ชื่อรายการ เช่น ยาพารา'), radius: 14),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: const Key('rcvItemQty'),
+                      focusNode: _itemQtyFocus,
+                      controller: _itemQty,
+                      keyboardType: TextInputType.number,
+                      decoration: pdaInput(loc.t('จำนวนต่อกล่อง'), radius: 14),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   TextField(
                     controller: _supplier,
                     focusNode: _supplierFocus,

@@ -308,6 +308,39 @@ class ApiClient {
         .toList();
   }
 
+  /// GET /api/system/active — the system the server runs as.
+  Future<String> activeSystemId() async {
+    final r = await _send(() => http.get(
+        _u('/api/system/active'),
+        headers: _headers)) as Map<String, dynamic>;
+    return (r['systemId'] ?? 'full').toString();
+  }
+
+  /// GET /api/items — Inventory items. Only meaningful in Inventory.
+  Future<List<Map<String, dynamic>>> listItems() async {
+    final r = await _send(() => http.get(
+        _u('/api/items'),
+        headers: _headers)) as Map<String, dynamic>;
+    return ((r['items'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  /// POST /api/items — creates an item and returns it with its new id.
+  Future<Map<String, dynamic>> createItem(
+      {required String name, String category = ''}) async {
+    return await _send(() => http.post(_u('/api/items'),
+        headers: _headers,
+        body: jsonEncode({'name': name, 'category': category}))) as Map<String, dynamic>;
+  }
+
+  /// PUT /api/items/boxes/:tag — replaces what the box holds.
+  Future<void> putBoxItems(
+      String tag, List<Map<String, dynamic>> items) async {
+    await _send(() => http.put(_u('/api/items/boxes/${Uri.encodeComponent(tag)}'),
+        headers: _headers, body: jsonEncode({'items': items})));
+  }
+
   /// Creates a box type under the next free BT- code and returns it.
   Future<Map<String, dynamic>> createBoxType(
       {required String name, String dim = ''}) async {

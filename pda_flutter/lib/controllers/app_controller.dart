@@ -786,6 +786,35 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return connected;
   }
 
+  /// The server's active system. Inventory shows the item fields on receive.
+  String activeSystemId = '';
+  List<Map<String, dynamic>> inventoryItems = const [];
+  bool get inventoryMode => activeSystemId == 'inventory';
+
+  /// Asks the server which system runs and, in Inventory, loads the items.
+  /// A failure leaves the terminal in its usual (non-Inventory) mode.
+  Future<void> loadInventoryItems() async {
+    try {
+      activeSystemId = await api.activeSystemId();
+      if (inventoryMode) inventoryItems = await api.listItems();
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  /// The item id for [name]; a name not on file is created with [category].
+  Future<String> itemIdFor(String name, {String category = ''}) async {
+    final key = name.trim().toLowerCase();
+    for (final it in inventoryItems) {
+      if ((it['name'] ?? '').toString().trim().toLowerCase() == key) {
+        return it['id'].toString();
+      }
+    }
+    final created = await api.createItem(name: name.trim(), category: category);
+    inventoryItems = [...inventoryItems, created];
+    notifyListeners();
+    return created['id'].toString();
+  }
+
   Future<void> refresh() {
     final active = _refreshInFlight;
     if (active != null) return active;

@@ -11,6 +11,24 @@ import 'package:smarttrace_pda/services/rfid_service.dart';
 
 import 'app_controller_test.dart' show FakeApi, makeController;
 
+class InvReceiveApi extends ReceiveApi {
+  final boxItems = <Map<String, dynamic>>[];
+  final created = <String>[];
+  @override
+  Future<String> activeSystemId() async => 'inventory';
+  @override
+  Future<Map<String, dynamic>> createItem(
+      {required String name, String category = ''}) async {
+    created.add(name);
+    return {'id': 'ITM-0001', 'name': name, 'category': category};
+  }
+  @override
+  Future<void> putBoxItems(String tag, List<Map<String, dynamic>> items) async {
+    boxItems.add({'tag': tag, 'items': items});
+  }
+
+}
+
 class ReceiveApi extends FakeApi {
   final calls = <Map<String, dynamic>>[];
   final types = <Map<String, String>>[];
@@ -281,6 +299,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
   });
+  testWidgets('in Inventory the item named on the page goes into each new box',
+      (tester) async {
+    _tall(tester);
+    final api = InvReceiveApi();
+    final c = await makeController(api);
+    c.S!.boxtypes['BT-CRT'] = {'id': 'BT-CRT', 'name': 'ลังพลาสติก 60L'};
+    c.goReceive();
+    c.setScanInputMode(ScanInputMode.barcode);
+    await tester.pumpWidget(_wrap(c, const ReceiveScreen()));
+    await tester.pump();
+    await tester.pump();
+
+    c.deliverBarcode('box-031');
+    await tester.pump();
+    await tester.tap(find.text('ลังพลาสติก 60L'));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('rcvItemName')), 'ยาพารา');
+    await tester.pump();
+    await tester.tap(find.text('ยืนยันรับเข้า (1)'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(api.created, ['ยาพารา']);
+    expect(api.boxItems.single, {
+      'tag': 'box-031',
+      'items': [{'itemId': 'ITM-0001', 'qty': 1}],
+    });
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
 }
 
 class _OfflineReceiveApi extends FakeApi {
@@ -297,4 +346,5 @@ class _OfflineReceiveApi extends FakeApi {
   }) async {
     throw const SocketException('offline');
   }
+
 }
