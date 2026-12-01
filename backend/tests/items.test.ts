@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../src/db/client.js';
-import { activeSystem, boxes } from '../src/db/schema.js';
+import { activeSystem, boxes, events } from '../src/db/schema.js';
 import { auth, bootstrap, type TestCtx } from './helpers.js';
 
 let ctx: TestCtx;
@@ -144,5 +144,22 @@ describe('purchase order lines that name an item', () => {
       .set(auth(ctx.token))
       .send({ id: 'PO-ITM-3', lines: [{ itemId: 'ITM-0002', boxType: 'BT-PO', qty: 1 }] });
     expect(both.status).toBe(400);
+  });
+});
+
+describe('what a PO still needs, by item', () => {
+  it('counts the boxes received against the PO and what is left', async () => {
+    await setSystem('inventory');
+    await getDb().insert(boxes).values({ tag: 'BOX-ITM-2', type: 'BT-ITM', value: '0', status: 'warehouse' }).onConflictDoNothing();
+    await api()
+      .put('/api/items/boxes/BOX-ITM-2')
+      .set(auth(ctx.token))
+      .send({ items: [{ itemId: 'ITM-0002', qty: 4 }] });
+    await getDb().insert(events).values({ data: { dir: 'in-new', poId: 'PO-ITM-1', tag: 'BOX-ITM-2', type: 'BT-ITM' } });
+    const res = await api().get('/api/items/po/PO-ITM-1/progress').set(auth(ctx.token));
+    expect(res.status).toBe(200);
+    expect(res.body.lines).toEqual([
+      { itemId: 'ITM-0002', name: 'น้ำดื่ม', unit: '', qty: 10, received: 4, remaining: 6 },
+    ]);
   });
 });

@@ -2,7 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../db/client.js';
-import { activeSystem, boxItems, boxes, itemFields, items } from '../db/schema.js';
+import { activeSystem, boxItems, boxes, events, itemFields, items, purchaseOrders } from '../db/schema.js';
 import { writeAuditLog } from '../services/audit.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { asyncHandler, httpError } from '../middleware/error.js';
@@ -224,5 +224,50 @@ itemsRouter.put(
       after: input.items.filter((i) => i.qty > 0),
     });
     res.json({ tag, items: input.items.filter((i) => i.qty > 0) });
+  }),
+);
+
+/**
+ * A purchase order by item: how many of each item it asks for, how many
+ * boxes holding that item were already received against it, and what is
+ * left. Counted from the receive events that name this PO, then from what
+ * each of those boxes holds now.
+ */
+itemsRouter.get(
+  '/po/:id/progress',
+  requirePermission('box.view'),
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const [po] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, req.params.id));
+    if (!po) throw httpError(404, 'ไม่พบใบสั่งซื้อนี้', 'po_not_found');
+    const lines = ((po.lines as { itemId?: string; qty: number }[]) ?? []).filter((l) => l.itemId);
+    const evRows = await db.select({ data: events.data }).from(events);
+    const tags = new Set<string>();
+    for (const r of evRows) {
+      const d = r.data as Record<string, unknown>;
+      if (d.poId === po.id && d.dir === 'in-new' && typeof d.tag === 'string') tags.add(d.tag);
+    }
+    const held = tags.size
+      ? await db.select({ itemId: boxItems.itemId, qty: boxItems.qty }).from(boxItems).where(inArray(boxItems.boxTag, Array.from(tags)))
+      : [];
+    const received = new Map<string, number>();
+    for (const h of held) received.set(h.itemId, (received.get(h.itemId) ?? 0) + h.qty);
+    const names = new Map((await db.select({ id: items.id, name: items.name, unit: items.unit }).from(items)).map((i) => [i.id, i]));
+    res.json({
+      id: po.id,
+      supplier: po.supplier,
+      poDate: po.poDate,
+      lines: lines.map((l) => {
+        const got = received.get(l.itemId!) ?? 0;
+        return {
+          itemId: l.itemId,
+          name: names.get(l.itemId!)?.name ?? l.itemId,
+          unit: names.get(l.itemId!)?.unit ?? '',
+          qty: l.qty,
+          received: got,
+          remaining: Math.max(0, l.qty - got),
+        };
+      }),
+    });
   }),
 );

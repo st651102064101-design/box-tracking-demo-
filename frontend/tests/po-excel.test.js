@@ -137,4 +137,11 @@ describe('purchase orders from Excel', () => {
     expect(html).toContain("apiFetch('/api/items/fields',{method:'PUT'");
     expect(html).toContain("card.hidden=!poInvMode();");
   });
+
+  it('Inventory receive page: PO items with progress, boxes per item, draft kept in the browser', () => {
+    expect(html).toContain('id="invRecv" class="inv-recv" hidden');
+    expect(html).toContain("'/api/items/po/'+encodeURIComponent(id)+'/progress'");
+    expect(html).toContain('function irConfirm(');
+    expect(html).toContain('localStorage.setItem(IR_DRAFT');
+  });
 });
