@@ -15437,7 +15437,7 @@ function irRender(){
     var pct=onPo&&r.poQty?Math.min(100,Math.round(got*100/r.poQty)):0;
     var progressStatus=onPo?(got>r.poQty?'เกิน '+(got-r.poQty)+' '+unit:(got>=r.poQty?'ครบแล้ว':'ขาดอีก '+(r.poQty-got)+' '+unit)):'';
     return '<div class="inv-row'+cls+'" data-ir="'+i+'">'
-      +'<button type="button" class="inv-thumb" data-ir-cat="'+esc(r.itemId)+'" title="เลือกประเภทของสินค้านี้" aria-label="เลือกประเภท">📦</button>'
+      +'<button type="button" class="inv-thumb" data-ir-cat="'+esc(r.itemId)+'" title="เลือกประเภทของสินค้านี้" aria-label="เลือกประเภท"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg></button>'
       +'<div class="inv-cell"><b>'+esc(r.name)+'</b><small>รหัส: '+esc(r.code||r.itemId)+(onPo?'':' · ไม่อยู่ใน PO')+'</small>'
       +(onPo?'<div class="ir-prog"><i style="width:'+pct+'%"></i></div><small class="ir-progress-status">'+progressStatus+'</small>':'')+'</div>'
       +'<div class="inv-cell inv-hide-s"><small>จำนวนตาม PO</small><b>'+(onPo?r.poQty+' '+esc(unit):'—')+'</b></div>'
@@ -15527,7 +15527,9 @@ function irBack(){
 /* The item's type (ประเภท) is chosen from the types already in use, or typed. */
 function irPickCategory(itemId){
   var it=poItemsCache.filter(function(x){return x.id===itemId;})[0];if(!it)return;
-  var types=Array.from(new Set(poItemsCache.map(function(x){return String(x.category||'').trim();}).filter(Boolean))).sort();
+  /* Standard types first, then any type already in use, without repeats. */
+  var standard=['ยา','อาหาร','เครื่องดื่ม','เครื่องใช้','เครื่องสำอาง','อุปกรณ์','วัสดุสิ้นเปลือง','อื่นๆ'];
+  var types=Array.from(new Set(standard.concat(poItemsCache.map(function(x){return String(x.category||'').trim();}).filter(Boolean))));
   openModal('<div class="mhead"><h3>ประเภทของ "'+esc(it.name)+'"</h3><button class="x" data-close>'+IC('close')+'</button></div>'
     +'<div class="mbody pq-modal"><div class="muted small" style="margin-bottom:10px;">ประเภทปัจจุบัน: '+esc(it.category||'ยังไม่ได้เลือก')+'</div>'
     +(types.length?'<div style="display:grid;gap:8px;">'+types.map(function(t){return '<button type="button" class="pq-pick" data-cat-pick="'+esc(t)+'" style="padding:12px 14px;"><b>'+esc(t)+'</b></button>';}).join('')+'</div>':'')
