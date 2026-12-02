@@ -15194,7 +15194,7 @@ function poRunImport(){
   res.pos.reduce(function(chain,p){return chain.then(function(){
     return pqEnsureSupplier(p.supplier);
   }).then(function(){
-    return apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({id:p.id,supplier:p.supplier,poDate:p.poDate||undefined,lines:p.lines})})
+    return apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({id:p.id,supplier:p.supplier,poDate:p.poDate||undefined,lines:p.lines,deliveryPhoto:pqPhotoData||undefined})})
       .then(poJson).then(function(){created.push(p.id);}).catch(function(e){failed.push(p.id+' ('+e.message+')');});
   });},Promise.resolve()).then(function(){
     return loadPOs().then(function(){
@@ -15554,7 +15554,7 @@ function pqSetMode(m){
   choice.hidden=true;choice.style.display='none';
   manual.hidden=ex;manual.style.display=ex?'none':'';
   excel.hidden=!ex;excel.style.display=ex?'block':'none';excel.setAttribute('aria-hidden',ex?'false':'true');
-  $('#pqSave').hidden=ex;$('#poImportGo').hidden=!ex;
+  $('#pqSave').hidden=ex;$('#poImportGo').hidden=!ex;$('#pqPhotoBox').hidden=false;
 }
 function pqOpenModal(){
   pqIdTouched=false;
@@ -15576,7 +15576,7 @@ function pqOpenModal(){
     +'<div id="pqExcel" hidden>'
     +'<div class="pq-excel-upload"><div class="pq-excel-upload-copy"><b>นำเข้าใบสั่งซื้อจาก Excel</b><small>รองรับ .xlsx, .xls และ .csv · เลือกคอลัมน์ให้ตรงกับข้อมูลในไฟล์</small></div><button type="button" class="btn ghost" id="poPick">เลือกไฟล์</button><input type="file" id="poImportFile" accept=".xlsx,.xls,.csv" style="display:none;"></div>'
     +'<div id="poMapBox"></div><div id="poImportPreview"></div></div>'
-    +'<div class="field"><label>รูปใบส่งของ (ไม่บังคับ)</label><div class="row" style="gap:10px;align-items:center;"><button type="button" class="btn ghost sm" id="pqPhotoPick">แนบรูป</button><button type="button" class="btn ghost sm" id="pqPhotoClear" hidden>เอาออก</button><img id="pqPhotoPreview" alt="" style="height:56px;border-radius:8px;display:none;"></div><input type="file" id="pqPhotoFile" accept="image/*" style="display:none;"></div>'
+    +'<div class="field" id="pqPhotoBox" hidden><label>รูปใบส่งของ (ไม่บังคับ)</label><div class="row" style="gap:10px;align-items:center;"><button type="button" class="btn ghost sm" id="pqPhotoPick">แนบรูป</button><button type="button" class="btn ghost sm" id="pqPhotoClear" hidden>เอาออก</button><img id="pqPhotoPreview" alt="" style="height:56px;border-radius:8px;display:none;"></div><input type="file" id="pqPhotoFile" accept="image/*" style="display:none;"></div>'
     +'<div id="pqError"></div></div>'
     +'<div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn accent" id="pqSave" hidden>บันทึก PO</button><button class="btn accent" id="poImportGo" hidden>นำเข้า</button></div>');
   var sheet=$('#modalSheet');if(sheet)sheet.style.width='640px';
