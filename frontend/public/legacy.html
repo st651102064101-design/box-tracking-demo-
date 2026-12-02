@@ -3375,6 +3375,8 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 #tab-receive .ir-new:hover,#tab-receive .ir-new:active,#tab-receive .ir-new:focus{transform:none !important;box-shadow:none}
 #tab-receive .inv-po-bar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 16%,var(--surface2));font-weight:600}
 #tab-receive .inv-po-bar .ok{color:var(--accent)}
+#tab-receive .ir-back{display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:inherit;font:inherit;font-size:14px;cursor:pointer}
+#tab-receive .ir-back:hover{border-color:var(--accent)}
 #tab-receive .inv-po-bar small{color:var(--muted);font-weight:500}
 #tab-receive .ir-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:6px}
 #tab-receive .ir-card{text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface2);cursor:pointer;color:inherit;font:inherit}
@@ -15408,13 +15410,13 @@ function irRender(){
   $('#irNewPo').hidden=!!irPo;$('#irItemsCard').hidden=!irPo;$('#irBar').hidden=!irPo;
   if(irPo){
     bar.hidden=false;
-    bar.innerHTML='<span class="ok">✓</span><span>'+esc(irPo.id)+'</span><span>'+esc(irPo.supplier||'-')+'</span>'
+    bar.innerHTML='<button type="button" class="ir-back" id="irBack" aria-label="ย้อนกลับ"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span>ย้อนกลับ</span></button><span class="ok">✓</span><span>'+esc(irPo.id)+'</span><span>'+esc(irPo.supplier||'-')+'</span>'
       +'<small>สั่งเมื่อ '+esc(irDateLabel(irPo.poDate))+(irPo.poTime?' '+esc(irPo.poTime):'')+'</small>'
       +'<small>รับเข้ารอบนี้ '+esc(irDateLabel(new Date().toISOString()))+' · บันทึกเวลาจริงเมื่อยืนยัน</small>'
       +(irPo.receivedAt&&irPo.receivedAt.length?'<small>รับจริงก่อนหน้า: '+irPo.receivedAt.map(irDateLabel).filter(function(x,i,a){return a.indexOf(x)===i;}).join(', ')+'</small>':'<small>ยังไม่มีประวัติรับเข้าที่บันทึกแล้ว</small>')
       +(irPo.requestedBy?'<small>ผู้สั่งซื้อ: '+esc(irPo.requestedBy)+'</small>':'')
       +(irPo.deliveryPhoto?'<a href="'+esc(irPo.deliveryPhoto)+'" target="_blank" rel="noopener" class="small" style="margin-left:auto;">ดูใบส่งของ</a>':'')
-      +'<button type="button" class="btn ghost sm" id="irBack" style="margin-left:auto;">← ย้อนกลับ</button><button type="button" class="btn ghost sm" id="irCancelPo" title="ปิดใบสั่งซื้อนี้ ไม่ใช่การย้อนกลับ">ปิดใบสั่งซื้อนี้</button>';
+      +'<button type="button" class="btn ghost sm" id="irCancelPo" title="ปิดใบสั่งซื้อนี้ ไม่ใช่การย้อนกลับ">ปิดใบสั่งซื้อนี้</button>';
   }else{bar.hidden=true;bar.innerHTML='';}
   $('#irQueueBox').hidden=!!irPo;
   var rem=irRememberGet(),remBox=$('#irRemembered');
