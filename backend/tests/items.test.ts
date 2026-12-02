@@ -171,3 +171,35 @@ describe('what a PO still needs, by item', () => {
     ]);
   });
 });
+
+describe('barcodes a supplier puts on each pack', () => {
+  it('pairs a barcode with an item and units per pack, and remembers it', async () => {
+    await setSystem('inventory');
+    const saved = await api()
+      .post('/api/items/barcodes')
+      .set(auth(ctx.token))
+      .send({ barcode: 'PACK-900111', itemId: 'ITM-0001', unitsPerPack: 12 });
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({ barcode: 'PACK-900111', itemId: 'ITM-0001', unitsPerPack: 12 });
+    const list = await api().get('/api/items/barcodes').set(auth(ctx.token));
+    expect(list.body.barcodes).toContainEqual(expect.objectContaining({ barcode: 'PACK-900111', unitsPerPack: 12, name: expect.any(String) }));
+  });
+
+  it('refuses a barcode already paired to another item, and an unknown item', async () => {
+    expect((await api().post('/api/items/barcodes').set(auth(ctx.token)).send({ barcode: 'PACK-900111', itemId: 'ITM-0002', unitsPerPack: 1 })).status).toBe(409);
+    expect((await api().post('/api/items/barcodes').set(auth(ctx.token)).send({ barcode: 'PACK-900222', itemId: 'ITM-9999', unitsPerPack: 1 })).status).toBe(404);
+  });
+
+  it('keeps the delivery note photo on the order', async () => {
+    await setSystem('inventory');
+    const item = await api().post('/api/items').set(auth(ctx.token)).send({ name: 'รูปใบส่งของ' });
+    const res = await api()
+      .post('/api/purchase-orders')
+      .set(auth(ctx.token))
+      .send({ id: 'PO-PHOTO-1', lines: [{ itemId: item.body.id, qty: 1 }], deliveryPhoto: 'data:image/jpeg;base64,AAA' });
+    expect(res.status).toBe(201);
+    const progress = await api().get('/api/items/po/PO-PHOTO-1/progress').set(auth(ctx.token));
+    expect(progress.body.deliveryPhoto).toBe('data:image/jpeg;base64,AAA');
+  });
+});
+

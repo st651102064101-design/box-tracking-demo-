@@ -2,7 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../db/client.js';
-import { activeSystem, boxItems, boxes, events, itemFields, items, purchaseOrders } from '../db/schema.js';
+import { activeSystem, boxItems, boxes, events, itemBarcodes, itemFields, items, purchaseOrders } from '../db/schema.js';
 import { writeAuditLog } from '../services/audit.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { asyncHandler, httpError } from '../middleware/error.js';
@@ -78,6 +78,31 @@ itemsRouter.get(
   asyncHandler(async (_req, res) => {
     const rows = await getDb().select().from(itemFields).orderBy(asc(itemFields.sortOrder));
     res.json({ fields: rows });
+  }),
+);
+
+itemsRouter.get(
+  '/barcodes',
+  requirePermission('box.view'),
+  asyncHandler(async (_req, res) => {
+    const rows = await getDb().select({barcode:itemBarcodes.barcode,itemId:itemBarcodes.itemId,unitsPerPack:itemBarcodes.unitsPerPack,name:items.name,code:items.code})
+      .from(itemBarcodes).innerJoin(items,eq(items.id,itemBarcodes.itemId)).orderBy(asc(items.name));
+    res.json({barcodes:rows});
+  }),
+);
+
+const itemBarcodeBody = z.object({barcode:z.string().trim().min(1).max(128),itemId:z.string().trim().min(1).max(40),unitsPerPack:z.number().int().positive().max(100000)});
+itemsRouter.post(
+  '/barcodes',
+  requirePermission('master.manage'),
+  asyncHandler(async (req,res) => {
+    const input=itemBarcodeBody.parse(req.body),db=getDb();
+    const [item]=await db.select({id:items.id}).from(items).where(eq(items.id,input.itemId));
+    if(!item)throw httpError(404,'ไม่พบรายการสินค้านี้','item_not_found');
+    const [existing]=await db.select().from(itemBarcodes).where(eq(itemBarcodes.barcode,input.barcode));
+    if(existing&&existing.itemId!==input.itemId)throw httpError(409,'บาร์โค้ดนี้ผูกกับสินค้าอื่นแล้ว','barcode_conflict');
+    const [row]=await db.insert(itemBarcodes).values({...input,updatedAt:new Date()}).onConflictDoUpdate({target:itemBarcodes.barcode,set:{itemId:input.itemId,unitsPerPack:input.unitsPerPack,updatedAt:new Date()}}).returning();
+    res.json(row);
   }),
 );
 
@@ -259,9 +284,13 @@ itemsRouter.get(
     const lines = ((po.lines as { itemId?: string; qty: number }[]) ?? []).filter((l) => l.itemId);
     const evRows = await db.select({ data: events.data }).from(events);
     const tags = new Set<string>();
+    const receivedAt = new Set<string>();
     for (const r of evRows) {
       const d = r.data as Record<string, unknown>;
-      if (d.poId === po.id && d.dir === 'in-new' && typeof d.tag === 'string') tags.add(d.tag);
+      if (d.poId === po.id && d.dir === 'in-new') {
+        if (typeof d.tag === 'string') tags.add(d.tag);
+        if (typeof d.ts === 'string') receivedAt.add(d.ts);
+      }
     }
     const held = tags.size
       ? await db.select({ itemId: boxItems.itemId, qty: boxItems.qty }).from(boxItems).where(inArray(boxItems.boxTag, Array.from(tags)))
@@ -274,6 +303,8 @@ itemsRouter.get(
       supplier: po.supplier,
       poDate: po.poDate,
       poTime: po.poTime,
+      deliveryPhoto: po.deliveryPhoto,
+      receivedAt: Array.from(receivedAt).sort(),
       requestedBy: po.requestedBy,
       lines: lines.map((l) => {
         const got = received.get(l.itemId!) ?? 0;

@@ -28,6 +28,7 @@ const poSchema = z.object({
   poDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'วันที่ต้องเป็น YYYY-MM-DD').optional(),
   poTime: z.string().regex(/^\d{2}:\d{2}$/, 'เวลาต้องเป็น HH:MM').optional(),
   requestedBy: z.string().trim().max(120).default(''),
+  deliveryPhoto: z.string().max(1_500_000).optional(),
   lines: z.array(lineSchema).min(1, 'ต้องมีอย่างน้อย 1 รายการ').max(200),
 });
 
@@ -100,6 +101,7 @@ purchaseOrdersRouter.post(
         requestedBy: input.requestedBy,
         status: 'open',
         lines: input.lines,
+        deliveryPhoto: input.deliveryPhoto ?? null,
         createdBy: req.user!.username,
         createdAt: now,
         updatedAt: now,

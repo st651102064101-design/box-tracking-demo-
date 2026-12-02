@@ -299,6 +299,7 @@ export const purchaseOrders = pgTable('purchase_orders', {
   requestedBy: text('requested_by').notNull().default(''),
   status: text('status').notNull().default('open'),
   lines: jsonb('lines').notNull().default([]),
+  deliveryPhoto: text('delivery_photo'),
   createdBy: text('created_by'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -332,6 +333,15 @@ export const items = pgTable('items', {
   code: text('code'),
   extra: jsonb('extra').notNull().default({}),
   active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Supplier/product barcodes that identify an item and the quantity in one pack. */
+export const itemBarcodes = pgTable('item_barcodes', {
+  barcode: text('barcode').primaryKey(),
+  itemId: text('item_id').notNull().references(() => items.id, { onDelete: 'cascade' }),
+  unitsPerPack: integer('units_per_pack').notNull().default(1),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

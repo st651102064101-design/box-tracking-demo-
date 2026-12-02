@@ -736,7 +736,6 @@ async function receiveNew(db: DB, input: GateReceiveInput) {
   const location = { wh, zone: '', rack: '', shelf: '', slot: '', gate: null, ts };
   const poId = input.poId?.trim() || undefined;
   if (!poId) {
-    // Inventory receives only against a purchase order; other systems may not have one.
     const [sys] = await db.select().from(activeSystem).where(eq(activeSystem.id, 1));
     if (sys?.systemId === 'inventory') {
       throw httpError(400, 'ระบบ Inventory ต้องมีใบสั่งซื้อก่อนรับเข้า', 'po_required');
