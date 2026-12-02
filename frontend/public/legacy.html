@@ -3377,7 +3377,6 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 #tab-receive .inv-po-bar .ok{color:var(--accent)}
 #tab-receive .ir-back{display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:inherit;font:inherit;font-size:14px;cursor:pointer}
 #tab-receive .ir-back:hover{border-color:var(--accent)}
-#tab-receive .ir-topbar{display:flex;margin-bottom:-6px}
 #tab-receive .inv-po-bar small{color:var(--muted);font-weight:500}
 #tab-receive .ir-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:6px}
 #tab-receive .ir-card{text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface2);cursor:pointer;color:inherit;font:inherit}
@@ -3457,7 +3456,6 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
     <p class="h-sub reveal d2">เลือก PO ที่จะรับ แล้วสแกนสินค้าเพื่อตรวจยอดที่มาส่งจริง — รับไม่ครบได้และ PO จะคงเปิดไว้</p>
   </div>
   <div id="invRecv" class="inv-recv" hidden>
-    <div class="ir-topbar"><button type="button" class="ir-back" id="irBack" hidden aria-label="ย้อนกลับ"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span>ย้อนกลับ</span></button></div>
     <div class="ir-steps"><span class="ir-step on" id="irStep1"><i>1</i>สร้างใบสั่งซื้อ</span><span class="ir-line"></span><span class="ir-step" id="irStep2"><i>2</i>รับสินค้า</span></div>
     <div class="card inv-card">
       <div class="inv-head"><b>ใบสั่งซื้อ</b></div>
@@ -3467,7 +3465,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
       <div id="invPoBar" class="inv-po-bar" hidden></div>
     </div>
     <div class="card inv-card" id="irItemsCard">
-      <div class="inv-head"><b>รายการสินค้าที่รับ</b><span class="rcv-count" id="invCount">0 กล่อง</span></div>
+      <div class="inv-head"><button type="button" class="ir-back" id="irBack" hidden aria-label="ย้อนกลับ"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span>ย้อนกลับ</span></button><b>รายการสินค้าที่รับ</b><span class="rcv-count" id="invCount">0 กล่อง</span></div>
       <div class="inv-search ir-scan"><input id="invScan" placeholder="ยิงบาร์โค้ดสินค้า/กล่อง แล้วกด Enter" autocomplete="off"><datalist id="invItemList"></datalist><button type="button" class="btn ghost" id="irClear" title="ล้าง" hidden>✕</button></div>
       <div class="row" style="justify-content:space-between;gap:10px;margin:6px 0 10px;"><div class="muted small" id="invHint">บาร์โค้ดใหม่จะให้เลือกสินค้าใน PO และระบุจำนวนต่อแพ็ก</div><button type="button" class="btn ghost sm" id="irManualEntry">ค้นหาชื่อ/รหัส แล้วกรอกจำนวน</button></div>
       <div id="invRows"></div>
