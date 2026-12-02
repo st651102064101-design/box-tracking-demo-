@@ -203,3 +203,17 @@ describe('barcodes a supplier puts on each pack', () => {
   });
 });
 
+
+describe('draft items', () => {
+  it('a draft needs a unit before it can be made active', async () => {
+    await setSystem('inventory');
+    const made = await api().post('/api/items').set(auth(ctx.token)).send({ name: 'ร่างทดสอบ', status: 'draft' });
+    expect(made.status).toBe(201);
+    expect(made.body.status).toBe('draft');
+    const refused = await api().put(`/api/items/${made.body.id}`).set(auth(ctx.token)).send({ status: 'active' });
+    expect(refused.status).toBe(400);
+    const done = await api().put(`/api/items/${made.body.id}`).set(auth(ctx.token)).send({ status: 'active', unit: 'ชิ้น' });
+    expect(done.status).toBe(200);
+    expect(done.body).toMatchObject({ status: 'active', unit: 'ชิ้น' });
+  });
+});

@@ -41,6 +41,7 @@ const itemBody = z.object({
   code: z.string().trim().max(60).nullable().optional(),
   extra: z.record(z.string().regex(KEY), extraValue).default({}),
   active: z.boolean().default(true),
+  status: z.enum(['draft', 'active']).default('active'),
 });
 const fieldsBody = z.object({
   fields: z
@@ -149,6 +150,7 @@ itemsRouter.post(
         code: input.code ?? null,
         extra: input.extra,
         active: input.active,
+        status: input.status,
         createdAt: now,
         updatedAt: now,
       })
@@ -164,6 +166,11 @@ itemsRouter.put(
     const input = itemBody.partial().parse(req.body);
     if (input.extra) await checkExtraKeys(input.extra);
     const db = getDb();
+    if (input.status === 'active') {
+      const [cur] = await db.select().from(items).where(eq(items.id, req.params.id));
+      const unit = input.unit ?? cur?.unit ?? '';
+      if (!unit.trim()) throw httpError(400, 'ต้องกรอกหน่วยก่อนทำให้รายการนี้ใช้งานได้', 'unit_required');
+    }
     const [row] = await db
       .update(items)
       .set({
@@ -173,6 +180,7 @@ itemsRouter.put(
         ...(input.code !== undefined ? { code: input.code ?? null } : {}),
         ...(input.extra !== undefined ? { extra: input.extra } : {}),
         ...(input.active !== undefined ? { active: input.active } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
         updatedAt: new Date(),
       })
       .where(eq(items.id, req.params.id))

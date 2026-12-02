@@ -333,6 +333,8 @@ export const items = pgTable('items', {
   code: text('code'),
   extra: jsonb('extra').notNull().default({}),
   active: boolean('active').notNull().default(true),
+  /** 'draft' = created from a PO or a scan with only a name; 'active' once its details are filled in. */
+  status: text('status').notNull().default('active'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

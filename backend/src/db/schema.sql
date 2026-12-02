@@ -815,9 +815,11 @@ CREATE TABLE IF NOT EXISTS items (
   code        TEXT,
   extra       JSONB NOT NULL DEFAULT '{}'::jsonb,
   active      BOOLEAN NOT NULL DEFAULT TRUE,
+  status      TEXT NOT NULL DEFAULT 'active',
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE items ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
 CREATE TABLE IF NOT EXISTS item_barcodes (
   barcode        TEXT PRIMARY KEY,
   item_id        TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
