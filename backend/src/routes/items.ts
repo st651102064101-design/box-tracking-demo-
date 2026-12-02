@@ -1,8 +1,8 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '../db/client.js';
-import { activeSystem, boxItems, boxes, events, itemBarcodes, itemFields, items, purchaseOrders } from '../db/schema.js';
+import { activeSystem, boxItems, boxes, events, itemBarcodes, itemFields, items, purchaseOrders, sequences } from '../db/schema.js';
 import { writeAuditLog } from '../services/audit.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { asyncHandler, httpError } from '../middleware/error.js';
@@ -327,5 +327,26 @@ itemsRouter.get(
         };
       }),
     });
+  }),
+);
+
+/**
+ * Our own box codes, for boxes that arrive without any barcode. One call
+ * reserves `count` consecutive codes (BX-000001, …) from a counter that only
+ * moves forward, so two people receiving at once never get the same code.
+ */
+itemsRouter.post(
+  '/box-codes',
+  requirePermission('box.create'),
+  asyncHandler(async (req, res) => {
+    const { count } = z.object({ count: z.number().int().min(1).max(500) }).parse(req.body);
+    const [row] = await getDb()
+      .insert(sequences)
+      .values({ name: 'box', value: count })
+      .onConflictDoUpdate({ target: sequences.name, set: { value: sql`${sequences.value} + ${count}` } })
+      .returning({ value: sequences.value });
+    const last = row!.value;
+    const codes = Array.from({ length: count }, (_, i) => 'BX-' + String(last - count + 1 + i).padStart(6, '0'));
+    res.json({ codes });
   }),
 );

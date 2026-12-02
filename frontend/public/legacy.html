@@ -15495,7 +15495,7 @@ function irRender(){
   irPersist();
 }
 /* Each item goes to the server as one batch; boxes without a tag get one
-   made up (AUTO-…) so they can be counted and labelled later. A batch that
+   our own code (BX-…) from the server, and a label sheet opens. A batch that
    went through is cleared, so a retry never sends it twice. */
 function irConfirm(){
   var batches=irRows.filter(function(r){return irReceivedNow(r)>0;});if(!irPo||!batches.length)return;
@@ -15504,18 +15504,23 @@ function irConfirm(){
   var gate=Number(val('rcvGate')),boxType=val('rcvType');
   if(!boxType){toast('ยังไม่ได้ตั้งประเภทกล่อง',null,'err');return;}
   var btn=$('#invConfirm');btn.disabled=true;
-  var poId=irPo.id,hdr={'Content-Type':'application/json'},stamp=Date.now().toString(36).toUpperCase(),n=0;
-  batches.reduce(function(chain,r){return chain.then(function(){
+  var poId=irPo.id,hdr={'Content-Type':'application/json'},printed=[];
+  var need=batches.reduce(function(n,r){return n+r.extra+(r.manualQty||0);},0);
+  /* Boxes with no barcode get OUR code from the server (one call), and the
+     label sheet for them opens after the receive, so a box is never left
+     without a code. */
+  var codesP=need?apiFetch('/api/items/box-codes',{method:'POST',headers:Object.assign({},hdr,authHeaders()),body:JSON.stringify({count:need})}).then(poJson).then(function(d){return d.codes.slice();}):Promise.resolve([]);
+  codesP.then(function(codes){return batches.reduce(function(chain,r){return chain.then(function(){
     var tags=r.tags.slice(),qtyByTag=tags.map(function(){return r.perBox||1;});
-    for(var k=0;k<r.extra;k++){tags.push('AUTO-'+stamp+'-'+(++n));qtyByTag.push(r.perBox||1);}
-    for(var m=0;m<(r.manualQty||0);m++){tags.push('AUTO-'+stamp+'-'+(++n));qtyByTag.push(1);}
+    for(var k=0;k<r.extra;k++){var c1=codes.shift();tags.push(c1);qtyByTag.push(r.perBox||1);printed.push({code:c1,name:r.name,po:poId});}
+    for(var m=0;m<(r.manualQty||0);m++){var c2=codes.shift();tags.push(c2);qtyByTag.push(1);printed.push({code:c2,name:r.name,po:poId});}
     return apiFetch('/api/gate/receive',{method:'POST',headers:Object.assign({},hdr,authHeaders()),body:JSON.stringify({tags:tags,gate:gate,boxType:boxType,poId:poId,recorder:USER,platform:'web'})})
       .then(poJson).then(function(){
         return tags.reduce(function(c2,t,j){return c2.then(function(){
           return apiFetch('/api/items/boxes/'+encodeURIComponent(t),{method:'PUT',headers:Object.assign({},hdr,authHeaders()),body:JSON.stringify({items:[{itemId:r.itemId,qty:qtyByTag[j]}]})}).then(poJson);
         });},Promise.resolve());
       }).then(function(){r.tags=[];r.extra=0;});
-  });},Promise.resolve()).then(function(){
+  });},Promise.resolve());}).then(function(){
     return apiFetch('/api/items/po/'+encodeURIComponent(poId)+'/progress',{headers:authHeaders()}).then(poJson);
   }).then(function(progress){
     var complete=progress.lines.length>0&&progress.lines.every(function(l){return l.received>=l.qty;});
@@ -15526,8 +15531,23 @@ function irConfirm(){
     var outstanding=progress.lines.filter(function(l){return l.remaining>0;}).map(function(l){return l.name+' เหลือ '+l.remaining;}).join(' · ');
     irBeep(true);toast('รับสินค้าแล้ว · PO ยังเปิดอยู่',outstanding||poId,'ok');
     irRender();if(typeof syncNow==='function')syncNow();
-  }).catch(function(e){irBeep(false);toast('รับไม่สำเร็จบางรายการ',e.message,'err');irRender();})
+  }).then(function(){if(printed.length)irPrintLabels(printed);},function(e){irBeep(false);toast('รับไม่สำเร็จบางรายการ',e.message,'err');irRender();if(printed.length)irPrintLabels(printed);})
     .then(function(){btn.disabled=false;});
+}
+/* Label sheet for boxes we coded ourselves: Code 128 + item + PO. Opens in a
+   frame, one tap to print. */
+function irPrintLabels(list){
+  var d=new Date(),day=d.getDate()+'/'+(d.getMonth()+1)+'/'+(d.getFullYear()+543);
+  var cells=list.map(function(l){
+    return '<div class="lb"><div class="nm">'+esc(l.name)+'</div><div class="bc">'+code128SVG(l.code,60)+'</div><div class="cd">'+esc(l.code)+'</div><div class="sm">'+esc(l.po)+' · '+day+'</div></div>';
+  }).join('');
+  var doc='<!doctype html><meta charset="utf-8"><style>@page{size:A4;margin:8mm}body{margin:0;font-family:system-ui,sans-serif}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}.lb{border:.3mm dashed #999;padding:3mm;text-align:center;break-inside:avoid;height:36mm;box-sizing:border-box;overflow:hidden}.nm{font-size:11pt;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bc{height:16mm;margin:1.5mm 0}.bc svg{width:100%;height:100%}.cd{font:600 10pt ui-monospace,monospace;letter-spacing:.06em}.sm{font-size:7pt;color:#555;margin-top:.8mm}</style><div class="g">'+cells+'</div>';
+  openModal('<div class="mhead"><h3>ป้ายบาร์โค้ด ('+list.length+' ป้าย)</h3><button class="x" data-close>'+IC('close')+'</button></div>'
+    +'<div class="mbody"><div class="muted small" style="margin-bottom:8px;">พิมพ์แล้วติดบนกล่องแต่ละใบ — ใช้รหัสนี้สแกนต่อไป</div><iframe id="irLabelFrame" title="labels" style="width:100%;height:55vh;border:0;background:#fff;border-radius:12px;"></iframe></div>'
+    +'<div class="mfoot"><button class="btn gray" data-close>ปิด</button><button class="btn accent" id="irLabelPrint">พิมพ์ป้าย</button></div>');
+  var sheet=$('#modalSheet');if(sheet)sheet.style.width='820px';
+  var fr=$('#irLabelFrame');fr.srcdoc=doc;
+  $('#irLabelPrint').onclick=function(){fr.contentWindow.focus();fr.contentWindow.print();};
 }
 function irPersist(){if(!irPo)return;try{localStorage.setItem(IR_DRAFT,JSON.stringify({po:irPo.id,rows:irRows}));}catch(e){}}
 function irClearDraft(){try{localStorage.removeItem(IR_DRAFT);}catch(e){}}

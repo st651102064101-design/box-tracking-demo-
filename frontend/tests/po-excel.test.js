@@ -154,6 +154,7 @@ describe('purchase orders from Excel', () => {
     expect(html).toContain('localStorage.setItem(IR_DRAFT');
     expect(html).toContain('function irAsk(');
     expect(html).toContain('function irUndo(');
-    expect(html).toContain("'AUTO-'+stamp");
+    expect(html).toContain("'/api/items/box-codes'");
+    expect(html).toContain('function irPrintLabels(');
   });
 });

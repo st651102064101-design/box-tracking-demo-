@@ -217,3 +217,25 @@ describe('draft items', () => {
     expect(done.body).toMatchObject({ status: 'active', unit: 'ชิ้น' });
   });
 });
+
+describe('our own box codes', () => {
+  it('hands out consecutive codes and never repeats them', async () => {
+    await setSystem('inventory');
+    const a = await api().post('/api/items/box-codes').set(auth(ctx.token)).send({ count: 3 });
+    const b = await api().post('/api/items/box-codes').set(auth(ctx.token)).send({ count: 2 });
+    expect(a.status).toBe(200);
+    expect(a.body.codes).toHaveLength(3);
+    expect(a.body.codes[0]).toMatch(/^BX-\d{6}$/);
+    const all = [...a.body.codes, ...b.body.codes];
+    expect(new Set(all).size).toBe(5);
+    expect(Number(b.body.codes[0].slice(3))).toBe(Number(a.body.codes[2].slice(3)) + 1);
+  });
+
+  it('refuses a bad count and other systems', async () => {
+    await setSystem('inventory');
+    expect((await api().post('/api/items/box-codes').set(auth(ctx.token)).send({ count: 0 })).status).toBe(400);
+    await setSystem('full');
+    expect((await api().post('/api/items/box-codes').set(auth(ctx.token)).send({ count: 1 })).status).toBe(409);
+    await setSystem('inventory');
+  });
+});
