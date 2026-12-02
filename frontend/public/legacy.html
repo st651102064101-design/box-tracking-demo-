@@ -3433,6 +3433,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 /* The quantity shows once the item has a name. */
 /* Our own suggestion list under the name field. */
 .pq-modal .pq-namewrap{position:relative;min-width:0}
+.pq-modal .pq-sug button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:9px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pq-modal .pq-sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;padding:4px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.35);max-height:240px;overflow:auto}
 .pq-modal .pq-sug button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:9px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pq-modal .pq-sug button:hover,.pq-modal .pq-sug button:focus{background:var(--line);outline:none}
@@ -15530,6 +15531,14 @@ function pqSuggest(input){
   box.innerHTML=hits.map(function(i){return '<button type="button" data-pick="'+esc(i.name)+'"><span>'+esc(i.name)+'</span><small class="muted">'+esc(i.category||'')+'</small></button>';}).join('');
   box.hidden=!hits.length;
 }
+/* Suppliers from master data that match what is typed; picking one fills it. */
+function pqSupSuggest(){
+  var input=$('#pqSupplier'),box=$('#pqSupSug');if(!input||!box)return;
+  var q=input.value.trim().toLowerCase();
+  var hits=pqSupplierNames().filter(function(n){return !q||n.toLowerCase().indexOf(q)>=0;}).slice(0,8);
+  box.innerHTML=hits.map(function(n){return '<button type="button" data-pick-sup="'+esc(n)+'"><span>'+esc(n)+'</span></button>';}).join('');
+  box.hidden=!hits.length;
+}
 function pqPick(btn){
   var row=btn.closest('.pq-line');var input=row.querySelector('.pq-name');
   input.value=btn.getAttribute('data-pick');row.classList.add('has-name');
@@ -15563,8 +15572,7 @@ function pqOpenModal(){
     +'<div class="mbody pq-modal">'
     +'<div id="pqChoice" class="pq-choice"><button type="button" class="pq-pick" id="pqChooseManual"><b>กรอกเอง</b><small>พิมพ์ผู้ขาย สินค้า และจำนวน</small></button><button type="button" class="pq-pick" id="pqChooseExcel"><b>นำเข้า Excel</b><small>ไฟล์ .xlsx .xls .csv จับคู่คอลัมน์เอง</small></button></div>'
     +'<div id="pqManual" hidden>'
-    +'<div class="field"><label for="pqSupplier">ผู้ขาย (Supplier)</label><input id="pqSupplier" class="pq-sup" list="pqSupplierList" autocomplete="off" placeholder="— เลือกผู้ขาย หรือพิมพ์ใหม่ —">'
-    +'<datalist id="pqSupplierList">'+sups.map(function(n){return '<option value="'+esc(n)+'"></option>';}).join('')+'</datalist></div>'
+    +'<div class="field"><label for="pqSupplier">ผู้ขาย (Supplier)</label><div class="pq-namewrap"><input id="pqSupplier" class="pq-sup" autocomplete="off" placeholder="พิมพ์ชื่อผู้ขาย หรือเลือกจากรายการ"><div class="pq-sug" id="pqSupSug" hidden></div></div></div>'
     +'<div class="pq-buyer"><span class="muted small">ผู้สั่งซื้อ:</span><span id="pqBuyerShow"></span></div>'
     +'<div class="field"><label>สินค้า และจำนวน</label><div id="pqLines"></div></div>'
     +'<div class="field"><label>เลขที่ PO</label><input id="pqId" class="mono" autocomplete="off"></div>'
@@ -15602,8 +15610,15 @@ function pqOpenModal(){
     if(!pqIdTouched&&$('#pqId')){setv('pqId',pqNextId(d.items||[],val('pqDate')));}
   }).catch(function(){});
   $('#pqSave').onclick=pqSave;
-  $('#pqSupplier').addEventListener('change',function(){if(this.value.trim())$('#pqLines .pq-name').focus();});
-  $('#pqSupplier').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('#pqLines .pq-name').focus();}});
+  $('#pqSupplier').addEventListener('input',pqSupSuggest);
+  $('#pqSupplier').addEventListener('focus',pqSupSuggest);
+  $('#pqSupplier').addEventListener('blur',function(){setTimeout(function(){var b=$('#pqSupSug');if(b)b.hidden=true;},150);});
+  $('#pqSupplier').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('#pqSupSug').hidden=true;$('#pqLines .pq-name').focus();}});
+  /* Picking on mouse-down keeps focus where it is; the list stays readable. */
+  $('#pqSupSug').addEventListener('mousedown',function(e){
+    var b=e.target.closest('[data-pick-sup]');if(!b)return;e.preventDefault();
+    $('#pqSupplier').value=b.getAttribute('data-pick-sup');$('#pqSupSug').hidden=true;$('#pqLines .pq-name').focus();
+  });
   $('#pqLines').addEventListener('keydown',function(e){
     if(e.key!=='Enter')return;e.preventDefault();
     if(e.ctrlKey||e.metaKey){pqSave();return;}
