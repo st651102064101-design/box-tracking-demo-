@@ -58,7 +58,7 @@ describe('the quick purchase order pop-up', () => {
     expect(html).toContain('id="pqRemember"');
     expect(html).toContain('id="pqAfterReceive"');
     expect(html).toContain('id="irBack"');
-    expect(html).toContain('ปิดใบสั่งซื้อนี้');
+    expect(html).not.toContain('id="irCancelPo"');
     expect(html).not.toContain('>ยกเลิก PO<');
   });
 

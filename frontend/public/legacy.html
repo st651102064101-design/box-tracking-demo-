@@ -15416,7 +15416,6 @@ function irRender(){
       +(irPo.receivedAt&&irPo.receivedAt.length?'<small>รับจริงก่อนหน้า: '+irPo.receivedAt.map(irDateLabel).filter(function(x,i,a){return a.indexOf(x)===i;}).join(', ')+'</small>':'<small>ยังไม่มีประวัติรับเข้าที่บันทึกแล้ว</small>')
       +(irPo.requestedBy?'<small>ผู้สั่งซื้อ: '+esc(irPo.requestedBy)+'</small>':'')
       +(irPo.deliveryPhoto?'<a href="'+esc(irPo.deliveryPhoto)+'" target="_blank" rel="noopener" class="small" style="margin-left:auto;">ดูใบส่งของ</a>':'')
-      +'<button type="button" class="btn ghost sm" id="irCancelPo" title="ปิดใบสั่งซื้อนี้ ไม่ใช่การย้อนกลับ">ปิดใบสั่งซื้อนี้</button>';
   }else{bar.hidden=true;bar.innerHTML='';}
   $('#irQueueBox').hidden=!!irPo;
   var rem=irRememberGet(),remBox=$('#irRemembered');
@@ -15552,7 +15551,7 @@ function irRestoreDraft(){
   $('#irPoNumberSearch').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();irFindPo();}});
   $('#irPoNumberSearch').addEventListener('input',function(){$('#irFindPo').hidden=!this.value.trim();});
   $('#irManualEntry').onclick=function(){irManualOpen('');};
-  $('#invPoBar').addEventListener('click',function(e){if(e.target.closest('#irCancelPo'))irCancelPo();if(e.target.closest('#irBack'))irBack();});
+  $('#invPoBar').addEventListener('click',function(e){if(e.target.closest('#irBack'))irBack();});
   $('#irQueue').addEventListener('click',function(e){var c=e.target.closest('[data-ir-q]');if(!c)return;irRows=[];irUndoStack=[];irPoLoad(c.getAttribute('data-ir-q')).catch(function(err){toast('เปิด PO ไม่ได้',err.message,'err');});});
   $('#irUndo').onclick=irUndo;
   $('#invConfirm').onclick=irConfirm;
