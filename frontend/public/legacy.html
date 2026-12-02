@@ -3415,7 +3415,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 #tab-receive .inv-bar{position:sticky;bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:18px;background:var(--surface2);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.22)}
 #tab-receive .inv-sum{flex:1;min-width:200px;font-weight:600}
 #tab-receive .inv-sum b{font-size:20px}
-#tab-receive .ir-act{display:inline-flex;align-items:center;gap:6px}
+#tab-receive .ir-act,#tab-receive .ir-clear{display:inline-flex;align-items:center;gap:6px}
 @media (max-width:640px){#tab-receive .inv-row{grid-template-columns:44px 1fr auto}#tab-receive .inv-row .inv-hide-s{display:none}#tab-receive .ir-line{flex-basis:30px}}
 </style>
 <style id="po-modal-css">
@@ -3472,7 +3472,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
     </div>
     <div class="card inv-card" id="irItemsCard">
       <div class="inv-head"><button type="button" class="ir-back" id="irBack" hidden aria-label="ย้อนกลับ"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span>ย้อนกลับ</span></button><b>รายการสินค้าที่รับ</b><span class="rcv-count" id="invCount">0 กล่อง</span></div>
-      <div class="inv-search ir-scan"><input id="invScan" placeholder="ยิงบาร์โค้ดสินค้า/กล่อง แล้วกด Enter" autocomplete="off"><datalist id="invItemList"></datalist><button type="button" class="btn ghost" id="irClear" title="ล้าง" hidden>✕</button></div>
+      <div class="inv-search ir-scan"><input id="invScan" placeholder="ยิงบาร์โค้ดสินค้า/กล่อง แล้วกด Enter" autocomplete="off"><datalist id="invItemList"></datalist><button type="button" class="btn ghost ir-clear" id="irClear" title="ล้างช่องนี้" aria-label="ล้างช่องนี้"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h11l5 5-5 5H4z"/><path d="M12 10l4 4M16 10l-4 4"/></svg><span>ล้าง</span></button></div>
       <div class="row" style="justify-content:space-between;gap:10px;margin:6px 0 10px;"><div class="muted small" id="invHint">บาร์โค้ดใหม่จะให้เลือกสินค้าใน PO และระบุจำนวนต่อแพ็ก</div><button type="button" class="btn ghost sm" id="irManualEntry">ค้นหาชื่อ/รหัส แล้วกรอกจำนวน</button></div>
       <div id="invRows"></div>
     </div>
