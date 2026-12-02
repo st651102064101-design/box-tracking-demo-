@@ -3415,6 +3415,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 #tab-receive .inv-bar{position:sticky;bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:18px;background:var(--surface2);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.22)}
 #tab-receive .inv-sum{flex:1;min-width:200px;font-weight:600}
 #tab-receive .inv-sum b{font-size:20px}
+#tab-receive .ir-act{display:inline-flex;align-items:center;gap:6px}
 @media (max-width:640px){#tab-receive .inv-row{grid-template-columns:44px 1fr auto}#tab-receive .inv-row .inv-hide-s{display:none}#tab-receive .ir-line{flex-basis:30px}}
 </style>
 <style id="po-modal-css">
@@ -3472,8 +3473,8 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
     </div>
     <div class="inv-bar" id="irBar">
       <div class="inv-sum" id="invSum"></div>
-      <button type="button" class="btn ghost" id="irUndo">↶ ย้อนการยิงล่าสุด</button>
-      <button type="button" class="btn accent" id="invConfirm">✓ ยืนยันรับสินค้าเข้า</button>
+      <button type="button" class="btn ghost ir-act" id="irUndo" title="ย้อนการยิงล่าสุด"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>ย้อน</span></button>
+      <button type="button" class="btn accent ir-act" id="invConfirm" title="ยืนยันรับเข้า"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>ยืนยันรับ</span></button>
     </div>
   </div>
   <div class="rcv-steps">
