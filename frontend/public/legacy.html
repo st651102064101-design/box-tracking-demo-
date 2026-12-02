@@ -3426,6 +3426,8 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 .pq-modal .pq-pick b{font-size:18px}
 .pq-modal .pq-pick small{color:var(--muted);font-size:13px}
 .pq-modal .pq-pick:hover{border-color:var(--accent)}
+.pq-modal .pq-remember{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:14px;cursor:pointer;width:auto}
+.pq-modal .pq-remember input[type=checkbox]{width:18px;height:18px;margin:0;flex:none;padding:0}
 .pq-modal .pq-sup{font-size:17px;padding:13px 14px}
 .pq-modal .pq-line{display:grid;grid-template-columns:minmax(0,1fr) 96px 44px;gap:8px;margin-bottom:8px}
 .pq-modal .pq-line input{font-size:16px;padding:12px 14px;min-width:0}
@@ -15499,7 +15501,7 @@ function pqAfterCreate(id){
     openModal('<div class="mhead"><h3>สร้างใบสั่งซื้อ '+esc(id)+' แล้ว</h3><button class="x" data-close>'+IC('close')+'</button></div>'
       +'<div class="mbody pq-modal"><div class="muted small" style="margin-bottom:6px;">จะรับสินค้าเข้าเลยไหม?</div>'
       +'<div class="pq-choice"><button type="button" class="pq-pick" id="pqAfterReceive"><b>รับสินค้าทันที</b><small>เปิดใบนี้ให้ยิงรับเลย</small></button><button type="button" class="pq-pick" id="pqAfterLater"><b>ไว้ก่อน</b><small>ใบนี้จะรออยู่ในรายการ PO ที่เปิดอยู่</small></button></div>'
-      +'<label class="small" style="display:flex;gap:8px;align-items:center;margin-top:14px;"><input type="checkbox" id="pqRemember"> จดจำตัวเลือกนี้สำหรับวันนี้</label></div>'
+      +'<label class="pq-remember"><input type="checkbox" id="pqRemember"><span>จดจำตัวเลือกนี้สำหรับวันนี้</span></label></div>'
       +'<div class="mfoot"></div>');
     var choose=function(action){
       var remember=$('#pqRemember')&&$('#pqRemember').checked;closeModal();
