@@ -3379,6 +3379,13 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 #tab-receive .ir-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:6px}
 #tab-receive .ir-card{text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface2);cursor:pointer;color:inherit;font:inherit}
 #tab-receive .ir-card b{display:block}
+#tab-receive .ir-menu{display:grid;gap:8px;margin-top:10px}
+#tab-receive .ir-menu .ir-row{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--surface2);color:inherit;font:inherit;text-align:left;cursor:pointer}
+#tab-receive .ir-menu .ir-row:hover{border-color:var(--accent)}
+#tab-receive .ir-row-main{display:grid;gap:2px;flex:1;min-width:0}
+#tab-receive .ir-row-main small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tab-receive .ir-row-side{text-align:right;font-variant-numeric:tabular-nums}
+#tab-receive .ir-row-side small{display:block;color:var(--muted)}
 #tab-receive .ir-card small{color:var(--muted)}
 #tab-receive .inv-row{display:grid;grid-template-columns:52px minmax(0,1.7fr) 1fr 1fr auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;margin:10px 0}
 #tab-receive .inv-row.done{border-color:var(--accent)}
@@ -15406,10 +15413,11 @@ function irRender(){
       +'<button type="button" class="btn ghost sm" id="irCancelPo" style="margin-left:auto;">ยกเลิก PO</button>';
   }else{bar.hidden=true;bar.innerHTML='';}
   $('#irQueueBox').hidden=!!irPo;
+  $('#irQueueBox').classList.toggle('ir-menu',true);
   $('#irQueue').innerHTML=irQueueInfo.map(function(p){
     var n=(p.lines||[]).reduce(function(s,l){return s+(l.qty||0);},0),left=(p.lines||[]).reduce(function(s,l){return s+(l.remaining||0);},0);
     var detail=(p.lines||[]).map(function(l){return esc(l.name)+' '+l.received+'/'+l.qty+' '+esc(l.unit||'หน่วย');}).join(' · ');
-    return '<button type="button" class="ir-card" data-ir-q="'+esc(p.id)+'"><b>'+esc(p.id)+'</b><small>'+esc(p.supplier||'-')+' · '+(p.lines||[]).length+' รายการ · รับแล้ว '+(n-left)+'/'+n+' หน่วย</small><small>'+detail+'</small></button>';
+    return '<button type="button" class="ir-row" data-ir-q="'+esc(p.id)+'"><span class="ir-row-main"><b>'+esc(p.id)+'</b><small>'+esc(p.supplier||'-')+' · '+esc(p.poDate||'')+'</small><small class="muted">'+detail+'</small></span><span class="ir-row-side"><b>'+(n-left)+'/'+n+'</b><small>หน่วย</small></span></button>';
   }).join('');
   var queueEmpty=$('#irQueueEmpty');if(queueEmpty){queueEmpty.hidden=!!irPo||!!irQueueInfo.length;queueEmpty.textContent=irQueueLoading?'กำลังโหลด PO ที่ยังเปิดอยู่…':(irQueueError?'โหลดรายการ PO ไม่สำเร็จ · ลองรีเฟรชหน้า':'ไม่มี PO ที่เปิดอยู่ · สร้าง PO ใหม่แล้วรายการจะแสดงที่นี่');}
   $('#irClear').hidden=!val('invScan');
