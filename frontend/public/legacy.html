@@ -3430,6 +3430,11 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 .pq-modal .pq-pick b{font-size:18px}
 .pq-modal .pq-pick small{color:var(--muted);font-size:13px}
 .pq-modal .pq-pick:hover{border-color:var(--accent)}
+.pq-modal .ir-typegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.pq-modal .ir-type{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px 8px;border-radius:14px;border:1px solid var(--line);background:var(--surface2);color:inherit;font:inherit;cursor:pointer;min-height:92px;text-align:center}
+.pq-modal .ir-type span{font-size:14px;font-weight:600}
+.pq-modal .ir-type:hover{border-color:var(--accent)}
+.pq-modal .ir-type.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
 .pq-modal .pq-remember{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:14px;cursor:pointer;width:auto}
 .pq-modal .pq-remember input[type=checkbox]{width:18px;height:18px;margin:0;flex:none;padding:0}
 .pq-modal .pq-sup{font-size:17px;padding:13px 14px}
@@ -15524,16 +15529,28 @@ function irBack(){
   confirmA('ย้อนกลับ?','การยิงที่ยังไม่ได้ยืนยันจะถูกทิ้ง ใบสั่งซื้อยังเปิดอยู่ กลับมารับได้ใหม่','ย้อนกลับ',true).then(function(ok){if(ok)go();});
 }
 /* The item's type (ประเภท) is chosen from the types already in use, or typed. */
+var IR_TYPE_ICONS={
+  'ยา':'<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/>',
+  'อาหาร':'<path d="M6 3v7a2 2 0 0 0 4 0V3M8 12v9"/><path d="M17 3c-2.2 2-2.2 6.5 0 8.5V21"/>',
+  'เครื่องดื่ม':'<path d="M5 4h14l-1.5 15a2 2 0 0 1-2 1.8h-7a2 2 0 0 1-2-1.8z"/><path d="M6 9h12"/>',
+  'เครื่องใช้':'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+  'เครื่องสำอาง':'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8z"/>',
+  'อุปกรณ์':'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  'วัสดุสิ้นเปลือง':'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17.5l9 5 9-5"/>'
+};
+var IR_TYPE_DEFAULT='<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/>';
+function irTypeIcon(name){return '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(IR_TYPE_ICONS[name]||IR_TYPE_DEFAULT)+'</svg>';}
 function irPickCategory(itemId){
   var it=poItemsCache.filter(function(x){return x.id===itemId;})[0];if(!it)return;
   /* Standard types first, then any type already in use, without repeats. */
   var standard=['ยา','อาหาร','เครื่องดื่ม','เครื่องใช้','เครื่องสำอาง','อุปกรณ์','วัสดุสิ้นเปลือง','อื่นๆ'];
   var types=Array.from(new Set(standard.concat(poItemsCache.map(function(x){return String(x.category||'').trim();}).filter(Boolean))));
   openModal('<div class="mhead"><h3>ประเภทของ "'+esc(it.name)+'"</h3><button class="x" data-close>'+IC('close')+'</button></div>'
-    +'<div class="mbody pq-modal"><div class="muted small" style="margin-bottom:10px;">ประเภทปัจจุบัน: '+esc(it.category||'ยังไม่ได้เลือก')+'</div>'
-    +(types.length?'<div style="display:grid;gap:8px;">'+types.map(function(t){return '<button type="button" class="pq-pick" data-cat-pick="'+esc(t)+'" style="padding:12px 14px;"><b>'+esc(t)+'</b></button>';}).join('')+'</div>':'')
+    +'<div class="mbody pq-modal"><div class="muted small" style="margin-bottom:12px;">ประเภทปัจจุบัน: '+esc(it.category||'ยังไม่ได้เลือก')+' · แตะไอคอนเพื่อเลือก</div>'
+    +'<div class="ir-typegrid">'+types.map(function(t){return '<button type="button" class="ir-type'+(t===String(it.category||'').trim()?' on':'')+'" data-cat-pick="'+esc(t)+'">'+irTypeIcon(t)+'<span>'+esc(t)+'</span></button>';}).join('')+'</div>'
     +'<div class="field" style="margin-top:14px;"><label>หรือพิมพ์ประเภทใหม่</label><input id="irCatNew" autocomplete="off" placeholder="เช่น ยา อาหาร เครื่องใช้"></div></div>'
     +'<div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn accent" id="irCatSave">บันทึกประเภท</button></div>');
+  var sheet=$('#modalSheet');if(sheet)sheet.style.width='640px';
   var save=function(cat){
     cat=String(cat||'').trim();if(!cat){toast('เลือกหรือพิมพ์ประเภท',null,'err');return;}
     apiFetch('/api/items/'+encodeURIComponent(itemId),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({category:cat})})
