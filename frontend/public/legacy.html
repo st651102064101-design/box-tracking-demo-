@@ -3447,7 +3447,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
     <div class="card inv-card">
       <div class="inv-head"><b>ใบสั่งซื้อ</b></div>
       <button type="button" class="btn accent ir-new" id="irNewPo">+ สร้าง PO เพื่อรับสินค้า</button>
-      <div class="inv-search" style="margin-top:10px;"><input id="irPoNumberSearch" placeholder="กรอกเลข PO จริงเพื่อค้นหา" autocomplete="off"><button type="button" class="btn ghost" id="irFindPo">ค้นหา PO</button></div>
+      <div class="inv-search" style="margin-top:10px;"><input id="irPoNumberSearch" placeholder="กรอกเลข PO จริงเพื่อค้นหา" autocomplete="off"><button type="button" class="btn ghost" id="irFindPo" hidden>ค้นหา PO</button></div>
       <div id="irQueueBox" hidden><div class="muted small" style="margin:12px 0 4px;">PO ที่ยังเปิดอยู่จากทุกเครื่อง — เลือกรับร่วมกันได้</div><div id="irQueue" class="ir-cards"></div><div id="irQueueEmpty" class="muted small" style="padding:14px 4px;" hidden></div></div>
       <div id="invPoBar" class="inv-po-bar" hidden></div>
     </div>
@@ -15501,6 +15501,7 @@ function irRestoreDraft(){
   $('#invScan').addEventListener('input',function(){$('#irClear').hidden=!this.value;});
   $('#irFindPo').onclick=irFindPo;
   $('#irPoNumberSearch').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();irFindPo();}});
+  $('#irPoNumberSearch').addEventListener('input',function(){$('#irFindPo').hidden=!this.value.trim();});
   $('#irManualEntry').onclick=function(){irManualOpen('');};
   $('#invPoBar').addEventListener('click',function(e){if(e.target.closest('#irCancelPo'))irCancelPo();});
   $('#irQueue').addEventListener('click',function(e){var c=e.target.closest('[data-ir-q]');if(!c)return;irRows=[];irUndoStack=[];irPoLoad(c.getAttribute('data-ir-q')).catch(function(err){toast('เปิด PO ไม่ได้',err.message,'err');});});
