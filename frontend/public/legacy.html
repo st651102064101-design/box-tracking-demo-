@@ -3416,6 +3416,8 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 #tab-receive .inv-sum{flex:1;min-width:200px;font-weight:600}
 #tab-receive .inv-sum b{font-size:20px}
 #tab-receive .ir-act,#tab-receive .ir-clear{display:inline-flex;align-items:center;gap:6px}
+.pq-modal .ir-check{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start;margin:4px 0 16px;font-size:14px;line-height:1.5;cursor:pointer;width:auto}
+.pq-modal .ir-check input[type=checkbox]{width:18px;height:18px;margin:3px 0 0;padding:0;flex:none}
 @media (max-width:640px){#tab-receive .inv-row{grid-template-columns:44px 1fr auto}#tab-receive .inv-row .inv-hide-s{display:none}#tab-receive .ir-line{flex-basis:30px}}
 </style>
 <style id="po-modal-css">
@@ -15396,7 +15398,7 @@ function irAsk(code){
   openModal('<div class="mhead"><h3>บาร์โค้ดนี้คืออะไร</h3><button class="x" data-close>'+IC('close')+'</button></div>'
     +'<div class="mbody"><div style="margin-bottom:8px;"><b>บาร์โค้ด: '+esc(code)+'</b></div><div class="muted small" style="margin-bottom:12px;">เลือกรายการสินค้าใน PO และระบุจำนวนสินค้าในแพ็ก/ลังนี้</div>'
     +'<label class="small">จำนวนต่อแพ็ก <input id="irPackQty" type="number" min="1" step="1" value="1" style="width:100%;margin:5px 0 10px;"></label>'
-    +'<label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:12px;"><input id="irRememberBarcode" type="checkbox"><span>บาร์โค้ดนี้ซ้ำเหมือนกันทุกแพ็ก ให้จำรหัสและจำนวนต่อแพ็กไว้ใช้ครั้งหน้า<br><small class="muted">ถ้าบาร์โค้ดไม่ซ้ำ เป็นรหัสเฉพาะของกล่อง ให้เว้นว่าง</small></span></label>'
+    +'<label class="ir-check"><input id="irRememberBarcode" type="checkbox"><span>บาร์โค้ดนี้ซ้ำเหมือนกันทุกแพ็ก ให้จำรหัสและจำนวนต่อแพ็กไว้ใช้ครั้งหน้า<br><small class="muted">ถ้าบาร์โค้ดไม่ซ้ำ เป็นรหัสเฉพาะของกล่อง ให้เว้นว่าง</small></span></label>'
     +(cands.length?'<input id="irPickSearch" type="search" placeholder="ค้นหาสินค้าใน PO…" autocomplete="off" style="width:100%;margin:0 0 10px;">'
       +'<div id="irPickList" style="display:grid;gap:8px;">'+cands.map(function(c){return '<button type="button" class="btn ghost" data-ir-pick="'+c.i+'" data-ir-search="'+esc(c.name+' '+c.code).replace(/"/g,'&quot;')+'" style="justify-content:space-between;text-align:left;"><span>'+esc(c.name)+'</span><small>รับแล้ว '+c.received+' / '+c.qty+' '+esc(c.unit||'หน่วย')+'</small></button>';}).join('')+'</div><div id="irPickEmpty" class="muted small" hidden>ไม่พบสินค้าใน PO</div>'
       :'<div class="muted small">PO นี้ไม่มีรายการสินค้าให้เลือก</div>')
