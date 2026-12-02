@@ -3706,6 +3706,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
       <div class="field"><label>รหัส / บาร์โค้ด (ถ้ามี)</label><input id="invItemCode" autocomplete="off"></div>
     </div>
     <div class="row" style="justify-content:flex-end;margin-top:8px;"><button type="button" class="btn accent sm" id="invItemAdd">+ เพิ่มรายการ</button></div>
+    <div id="invDraftSup" style="margin-top:14px;"></div>
     <div id="invItemsList" style="margin-top:12px;"></div>
     <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px;">
       <b>ฟิลด์ที่กำหนดเองของรายการ</b>
@@ -18379,6 +18380,11 @@ function invItemsRender(){
   var card=$('#invItemsCard');if(!card)return;
   var tab=$('#stabItem');if(tab)tab.style.display=poInvMode()?'':'none';
   if(!poInvMode())return;
+  /* Suppliers created from an order are listed until someone fills in their
+     details; saving the supplier form clears the draft flag. */
+  var drafts=Object.values(S.customers||{}).filter(function(c){return c.draft&&isSupplierKind(c);});
+  $('#invDraftSup').innerHTML=drafts.length?('<div class="muted small" style="margin-bottom:6px;">ผู้ขายร่าง · รอเติมข้อมูล ('+drafts.length+')</div>'
+    +drafts.map(function(c){return '<div class="pq-po" style="padding:8px 0;"><div><b>'+esc(c.name)+'</b> <span class="pill warn">ร่าง</span></div><button type="button" class="btn accent sm" data-inv-sup="'+esc(c.id)+'">เติมข้อมูล</button></div>';}).join('')):'';
   /* Inventory is organised around items: the Items tab comes first and is
      named for what it is; the box-type catalogue is kept (new boxes need a
      type) but it is no longer a front tab. */
@@ -18429,6 +18435,7 @@ function invFieldsSave(){
     var t=e.target.closest('[data-inv-toggle]');if(t){invItemToggle(t.getAttribute('data-inv-toggle'),t.getAttribute('data-on')==='1');return;}
     var d=e.target.closest('[data-inv-del-row]');if(d){d.closest('.inv-field-row').remove();return;}
     var a=e.target.closest('[data-inv-activate]');if(a){invItemActivate(a.getAttribute('data-inv-activate'));return;}
+    var sp=e.target.closest('[data-inv-sup]');if(sp){goSetup('cust');editCust(sp.getAttribute('data-inv-sup'));return;}
   });
   $('#invItemAdd').onclick=invItemAdd;
   $('#invFieldAddRow').onclick=function(){$('#invFieldRows').insertAdjacentHTML('beforeend',invFieldRowHtml({}));};
