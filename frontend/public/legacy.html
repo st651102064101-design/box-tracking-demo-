@@ -15076,7 +15076,7 @@ function poResolveItems(typed){
   var names=[];resolved.forEach(function(r){if(!r.itemId&&names.indexOf(r.text.toLowerCase())<0)names.push(r.text.toLowerCase());});
   return names.reduce(function(chain,key){return chain.then(function(){
     var first=resolved.filter(function(r){return r.text.toLowerCase()===key;})[0];
-    return apiFetch('/api/items',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({name:first.text,category:first.cat})}).then(poJson).then(function(it){
+    return apiFetch('/api/items',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({name:first.text,category:first.cat,status:'draft'})}).then(poJson).then(function(it){
       poItemsCache.push(it);resolved.forEach(function(r){if(!r.itemId&&r.text.toLowerCase()===key)r.itemId=it.id;});
     });
   });},Promise.resolve()).then(function(){
@@ -15694,8 +15694,8 @@ function pqEnsureSupplier(name){
   var known=Object.values(S.customers||{}).some(function(c){return isSupplierKind(c)&&String(c.name||'').trim().toLowerCase()===name.toLowerCase();});
   if(known)return Promise.resolve();
   var id='SUP-'+Date.now().toString(36).toUpperCase();
-  return apiFetch('/api/masters/customers',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({id:id,name:name,kind:'supplier'})}).then(poJson).then(function(){
-    S.customers[id]={id:id,name:name,kind:'supplier'};if(typeof syncNow==='function')syncNow();
+  return apiFetch('/api/masters/customers',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({id:id,name:name,kind:'supplier',draft:true})}).then(poJson).then(function(){
+    S.customers[id]={id:id,name:name,kind:'supplier',draft:true};if(typeof syncNow==='function')syncNow();
   }).catch(function(e){toast('ยังไม่ได้เพิ่มผู้ขาย',e.message,'err');});
 }
 /* The delivery note is shrunk in the browser to keep the saved order small. */
@@ -15794,7 +15794,7 @@ function rcvItemFieldShow(){var f=$('#rcvItemField');if(f)f.hidden=!poInvMode();
 function rcvPutItems(tags,name,qty){
   var key=name.trim().toLowerCase();
   var known=poItemsCache.filter(function(it){return it.name.trim().toLowerCase()===key;})[0];
-  var ready=known?Promise.resolve(known.id):apiFetch('/api/items',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({name:name.trim(),category:''})}).then(poJson).then(function(it){poItemsCache.push(it);return it.id;});
+  var ready=known?Promise.resolve(known.id):apiFetch('/api/items',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({name:name.trim(),category:'',status:'draft'})}).then(poJson).then(function(it){poItemsCache.push(it);return it.id;});
   return ready.then(function(itemId){
     return tags.reduce(function(chain,tag){return chain.then(function(){
       return apiFetch('/api/items/boxes/'+encodeURIComponent(tag),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({items:[{itemId:itemId,qty:qty}]})}).then(poJson);
@@ -18389,7 +18389,7 @@ function invItemsRender(){
     poItemsCache=d.items||[];
     $('#invItemsCount').textContent=poItemsCache.length+' รายการ';
     $('#invItemsList').innerHTML=poItemsCache.length?('<div class="twrap"><table><thead><tr><th>ชื่อ</th><th>ประเภท</th><th>หน่วย</th><th>รหัส</th><th>สถานะ</th><th></th></tr></thead><tbody>'
-      +poItemsCache.map(function(it){return '<tr><td>'+esc(it.name)+'</td><td>'+esc(it.category||'-')+'</td><td>'+esc(it.unit||'-')+'</td><td>'+esc(it.code||'-')+'</td><td>'+(it.active?'ใช้งาน':'ปิด')+'</td><td><button type="button" class="btn ghost sm" data-inv-toggle="'+esc(it.id)+'" data-on="'+(it.active?'0':'1')+'">'+(it.active?'ปิด':'เปิด')+'</button></td></tr>';}).join('')
+      +poItemsCache.map(function(it){var draft=it.status==='draft';return '<tr><td>'+esc(it.name)+'</td><td>'+esc(it.category||'-')+'</td><td>'+esc(it.unit||'-')+'</td><td>'+esc(it.code||'-')+'</td><td>'+(draft?'<span class="pill warn">ร่าง · รอกรอกข้อมูล</span>':(it.active?'ใช้งาน':'ปิด'))+'</td><td>'+(draft?'<button type="button" class="btn accent sm" data-inv-activate="'+esc(it.id)+'">ทำให้ใช้งาน</button>':'')+' <button type="button" class="btn ghost sm" data-inv-toggle="'+esc(it.id)+'" data-on="'+(it.active?'0':'1')+'">'+(it.active?'ปิด':'เปิด')+'</button></td></tr>';}).join('')
       +'</tbody></table></div>'):'<div class="muted small">ยังไม่มีรายการ</div>';
   }).catch(function(){});
   apiFetch('/api/items/fields',{headers:authHeaders()}).then(poJson).then(function(d){
@@ -18403,6 +18403,15 @@ function invItemAdd(){
   apiFetch('/api/items',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({name:name,category:val('invItemCat').trim(),unit:val('invItemUnit').trim(),code:val('invItemCode').trim()||null})})
     .then(poJson).then(function(){setv('invItemName','');setv('invItemCat','');setv('invItemUnit','');setv('invItemCode','');toast('เพิ่มรายการแล้ว',name,'ok');invItemsRender();})
     .catch(function(e){toast('เพิ่มไม่สำเร็จ',e.message,'err');});
+}
+/* A draft becomes active once its unit is known; the unit is asked for here. */
+function invItemActivate(id){
+  var it=poItemsCache.filter(function(x){return x.id===id;})[0];if(!it)return;
+  var unit=it.unit||window.prompt('หน่วยของ "'+it.name+'" (เช่น ชิ้น แผง กล่อง)','');
+  if(!unit||!unit.trim()){toast('ยังไม่ได้ทำให้ใช้งาน','ต้องมีหน่วยก่อน',null);return;}
+  apiFetch('/api/items/'+encodeURIComponent(id),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({status:'active',unit:unit.trim()})})
+    .then(poJson).then(function(){toast('ทำให้ใช้งานแล้ว',it.name,'ok');invItemsRender();})
+    .catch(function(e){toast('ทำให้ใช้งานไม่ได้',e.message,'err');});
 }
 function invItemToggle(id,on){
   apiFetch('/api/items/'+encodeURIComponent(id),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({active:on})})
@@ -18419,6 +18428,7 @@ function invFieldsSave(){
   c.addEventListener('click',function(e){
     var t=e.target.closest('[data-inv-toggle]');if(t){invItemToggle(t.getAttribute('data-inv-toggle'),t.getAttribute('data-on')==='1');return;}
     var d=e.target.closest('[data-inv-del-row]');if(d){d.closest('.inv-field-row').remove();return;}
+    var a=e.target.closest('[data-inv-activate]');if(a){invItemActivate(a.getAttribute('data-inv-activate'));return;}
   });
   $('#invItemAdd').onclick=invItemAdd;
   $('#invFieldAddRow').onclick=function(){$('#invFieldRows').insertAdjacentHTML('beforeend',invFieldRowHtml({}));};
