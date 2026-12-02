@@ -19,7 +19,7 @@ describe('the quick purchase order pop-up', () => {
   });
 
   it('offers suppliers only, and shows who is ordering', () => {
-    expect(html).toContain('filter(isSupplierKind).map(function(c){return c.name;})');
+    expect(html).toContain("(c.kind||'customer')==='supplier'");
     expect(html).toContain('id="pqBuyerShow"');
   });
 

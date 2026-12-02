@@ -3440,7 +3440,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 .pq-modal .pq-sug small{font-size:12px}
 .pq-modal .pq-line:not(.has-name){grid-template-columns:minmax(0,1fr) 44px}
 .pq-modal .pq-line:not(.has-name) .pq-qty{display:none}
-.pq-modal .pq-name:placeholder-shown~.pq-del{visibility:hidden}
+.pq-modal .pq-line:not(.has-name) .pq-del{visibility:hidden}
 .pq-modal .pq-buyer{display:flex;gap:6px;align-items:center;margin:2px 0 10px;font-weight:600}
 .pq-modal summary{cursor:pointer;color:var(--muted);font-size:14px}
 </style>
@@ -15556,7 +15556,7 @@ function pqDefaults(){
   setv('pqDate',day);setv('pqTime',now.toTimeString().slice(0,5));setv('pqBuyer',USER||'');
 }
 /* Suppliers from master data only. */
-function pqSupplierNames(){return Object.values(S.customers||{}).filter(isSupplierKind).map(function(c){return c.name;}).filter(Boolean).sort();}
+function pqSupplierNames(){return Object.values(S.customers||{}).filter(function(c){return (c.kind||'customer')==='supplier';}).map(function(c){return c.name;}).filter(Boolean).sort();}
 function pqSetMode(m){
   var ex=m==='excel';
   var choice=$('#pqChoice'),manual=$('#pqManual'),excel=$('#pqExcel');
