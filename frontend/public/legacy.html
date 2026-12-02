@@ -3478,7 +3478,6 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
     </div>
     <div class="inv-bar" id="irBar">
       <div class="inv-sum" id="invSum"></div>
-      <button type="button" class="btn ghost ir-act" id="irUndo" title="ย้อนการยิงล่าสุด"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>ย้อน</span></button>
       <button type="button" class="btn accent ir-act" id="invConfirm" title="ยืนยันรับเข้า"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>ยืนยันรับ</span></button>
     </div>
   </div>
@@ -15593,7 +15592,6 @@ function irRestoreDraft(){
   $('#irBack').onclick=irBack;
   $('#invRows').addEventListener('click',function(e){var b=e.target.closest('[data-ir-cat]');if(b){e.stopPropagation();irPickCategory(b.getAttribute('data-ir-cat'));}});
   $('#irQueue').addEventListener('click',function(e){var c=e.target.closest('[data-ir-q]');if(!c)return;irRows=[];irUndoStack=[];irPoLoad(c.getAttribute('data-ir-q')).catch(function(err){toast('เปิด PO ไม่ได้',err.message,'err');});});
-  $('#irUndo').onclick=irUndo;
   $('#invConfirm').onclick=irConfirm;
 })();
 
