@@ -3456,7 +3456,7 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
       <div class="inv-head"><b>ใบสั่งซื้อ</b></div>
       <button type="button" class="btn accent ir-new" id="irNewPo">+ สร้าง PO เพื่อรับสินค้า</button>
       <div class="inv-search" style="margin-top:10px;"><input id="irPoNumberSearch" placeholder="กรอกเลข PO จริงเพื่อค้นหา" autocomplete="off"><button type="button" class="btn ghost" id="irFindPo" hidden>ค้นหา PO</button></div>
-      <div id="irQueueBox" hidden><div class="muted small" style="margin:12px 0 4px;">PO ที่ยังเปิดอยู่จากทุกเครื่อง — เลือกรับร่วมกันได้</div><div id="irQueue" class="ir-cards"></div><div id="irQueueEmpty" class="muted small" style="padding:14px 4px;" hidden></div></div>
+      <div id="irQueueBox" hidden><div class="muted small" style="margin:12px 0 4px;">PO ที่ยังเปิดอยู่จากทุกเครื่อง — เลือกรับร่วมกันได้</div><div id="irRemembered" class="muted small" style="margin-bottom:8px;" hidden></div><div id="irQueue" class="ir-cards"></div><div id="irQueueEmpty" class="muted small" style="padding:14px 4px;" hidden></div></div>
       <div id="invPoBar" class="inv-po-bar" hidden></div>
     </div>
     <div class="card inv-card" id="irItemsCard">
@@ -15411,9 +15411,11 @@ function irRender(){
       +(irPo.receivedAt&&irPo.receivedAt.length?'<small>รับจริงก่อนหน้า: '+irPo.receivedAt.map(irDateLabel).filter(function(x,i,a){return a.indexOf(x)===i;}).join(', ')+'</small>':'<small>ยังไม่มีประวัติรับเข้าที่บันทึกแล้ว</small>')
       +(irPo.requestedBy?'<small>ผู้สั่งซื้อ: '+esc(irPo.requestedBy)+'</small>':'')
       +(irPo.deliveryPhoto?'<a href="'+esc(irPo.deliveryPhoto)+'" target="_blank" rel="noopener" class="small" style="margin-left:auto;">ดูใบส่งของ</a>':'')
-      +'<button type="button" class="btn ghost sm" id="irCancelPo" style="margin-left:auto;">ยกเลิก PO</button>';
+      +'<button type="button" class="btn ghost sm" id="irBack" style="margin-left:auto;">← ย้อนกลับ</button><button type="button" class="btn ghost sm" id="irCancelPo" title="ปิดใบสั่งซื้อนี้ ไม่ใช่การย้อนกลับ">ปิดใบสั่งซื้อนี้</button>';
   }else{bar.hidden=true;bar.innerHTML='';}
   $('#irQueueBox').hidden=!!irPo;
+  var rem=irRememberGet(),remBox=$('#irRemembered');
+  if(remBox){remBox.hidden=!rem;remBox.innerHTML=rem?'จดจำวันนี้: '+(rem.action==='receive'?'รับทันทีหลังสร้าง PO':'ไว้ก่อนหลังสร้าง PO')+' · <button type="button" class="btn ghost sm" id="irForgetRemember">ล้างการจดจำ</button>':'';var fg=$('#irForgetRemember');if(fg)fg.onclick=irRememberClear;}
   $('#irQueueBox').classList.toggle('ir-menu',true);
   $('#irQueue').innerHTML=irQueueInfo.map(function(p){
     var n=(p.lines||[]).reduce(function(s,l){return s+(l.qty||0);},0),left=(p.lines||[]).reduce(function(s,l){return s+(l.remaining||0);},0);
@@ -15482,14 +15484,47 @@ function irClearDraft(){try{localStorage.removeItem(IR_DRAFT);}catch(e){}}
 function irReset(){irPo=null;irRows=[];irUndoStack=[];irActive=-1;irClearDraft();irRender();}
 function irClosePo(id){return apiFetch('/api/purchase-orders/'+encodeURIComponent(id)+'/close',{method:'POST',headers:authHeaders()}).then(poJson).then(function(po){irDequeue(id);return po;});}
 /* A PO that will not be used is closed, so it does not stay open unseen. */
+/* After a PO is created: receive it now, or leave it open. The choice can be
+   remembered for today. */
+function irTodayKey(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+var IR_REMEMBER='smarttrace_po_after_create';
+function irRememberGet(){try{var r=JSON.parse(localStorage.getItem(IR_REMEMBER)||'null');return r&&r.day===irTodayKey()?r:null;}catch(e){return null;}}
+function irRememberSet(action){try{localStorage.setItem(IR_REMEMBER,JSON.stringify({day:irTodayKey(),action:action}));}catch(e){}}
+function irRememberClear(){try{localStorage.removeItem(IR_REMEMBER);}catch(e){}irRender();}
+function pqAfterCreate(id){
+  var saved=irRememberGet();
+  if(saved)return saved.action==='receive'?irPoLoad(id):irLoadQueue();
+  return new Promise(function(resolve){
+    openModal('<div class="mhead"><h3>สร้างใบสั่งซื้อ '+esc(id)+' แล้ว</h3><button class="x" data-close>'+IC('close')+'</button></div>'
+      +'<div class="mbody pq-modal"><div class="muted small" style="margin-bottom:6px;">จะรับสินค้าเข้าเลยไหม?</div>'
+      +'<div class="pq-choice"><button type="button" class="pq-pick" id="pqAfterReceive"><b>รับสินค้าทันที</b><small>เปิดใบนี้ให้ยิงรับเลย</small></button><button type="button" class="pq-pick" id="pqAfterLater"><b>ไว้ก่อน</b><small>ใบนี้จะรออยู่ในรายการ PO ที่เปิดอยู่</small></button></div>'
+      +'<label class="small" style="display:flex;gap:8px;align-items:center;margin-top:14px;"><input type="checkbox" id="pqRemember"> จดจำตัวเลือกนี้สำหรับวันนี้</label></div>'
+      +'<div class="mfoot"></div>');
+    var choose=function(action){
+      var remember=$('#pqRemember')&&$('#pqRemember').checked;closeModal();
+      if(remember)irRememberSet(action);
+      if(action==='receive')irPoLoad(id).then(resolve,resolve);else{irLoadQueue();resolve();}
+    };
+    $('#pqAfterReceive').onclick=function(){choose('receive');};
+    $('#pqAfterLater').onclick=function(){choose('later');};
+  });
+}
+/* Back out of a PO that was opened by mistake: nothing is received, the PO
+   stays open in the list, and unconfirmed scans are dropped. */
+function irBack(){
+  var typed=irRows.some(function(r){return irReceivedNow(r)>0;});
+  var go=function(){irReset();irLoadQueue();toast('กลับไปเลือกใบสั่งซื้อ','ใบนี้ยังเปิดอยู่ในรายการ','ok');};
+  if(!typed)return go();
+  confirmA('ย้อนกลับ?','การยิงที่ยังไม่ได้ยืนยันจะถูกทิ้ง ใบสั่งซื้อยังเปิดอยู่ กลับมารับได้ใหม่','ย้อนกลับ',true).then(function(ok){if(ok)go();});
+}
 function irCancelPo(){
   if(!irPo)return;
   var id=irPo.id,btn=$('#irCancelPo');
   if(btn)btn.disabled=true;
-  confirmA('ยกเลิก PO '+id+'?','ใบสั่งซื้อจะถูกปิดและนำออกจากคิวรับสินค้า','ยกเลิก PO',true).then(function(ok){
+  confirmA('ปิดใบสั่งซื้อ '+id+'?','ปิดแล้วจะรับของเข้าใบนี้ไม่ได้อีก (การปิดไม่ใช่การย้อนกลับ ถ้าแค่กดเข้ารับโดยไม่ตั้งใจ ให้กด "ย้อนกลับ")','ปิดใบสั่งซื้อ',true).then(function(ok){
     if(!ok){if(btn)btn.disabled=false;return;}
-    return irClosePo(id).then(function(){irReset();toast('ยกเลิก PO แล้ว',id,'ok');})
-      .catch(function(e){if(btn)btn.disabled=false;toast('ยกเลิก PO ไม่ได้',e.message,'err');});
+    return irClosePo(id).then(function(){irReset();toast('ปิดใบสั่งซื้อแล้ว',id,'ok');})
+      .catch(function(e){if(btn)btn.disabled=false;toast('ปิดใบสั่งซื้อไม่ได้',e.message,'err');});
   });
 }
 /* The unfinished receive comes back after a reload, with its own PO. */
@@ -15512,7 +15547,7 @@ function irRestoreDraft(){
   $('#irPoNumberSearch').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();irFindPo();}});
   $('#irPoNumberSearch').addEventListener('input',function(){$('#irFindPo').hidden=!this.value.trim();});
   $('#irManualEntry').onclick=function(){irManualOpen('');};
-  $('#invPoBar').addEventListener('click',function(e){if(e.target.closest('#irCancelPo'))irCancelPo();});
+  $('#invPoBar').addEventListener('click',function(e){if(e.target.closest('#irCancelPo'))irCancelPo();if(e.target.closest('#irBack'))irBack();});
   $('#irQueue').addEventListener('click',function(e){var c=e.target.closest('[data-ir-q]');if(!c)return;irRows=[];irUndoStack=[];irPoLoad(c.getAttribute('data-ir-q')).catch(function(err){toast('เปิด PO ไม่ได้',err.message,'err');});});
   $('#irUndo').onclick=irUndo;
   $('#invConfirm').onclick=irConfirm;
@@ -15705,7 +15740,7 @@ function pqSave(){
     var body={id:val('pqId').trim(),supplier:val('pqSupplier').trim(),poDate:val('pqDate')||undefined,poTime:val('pqTime')||undefined,requestedBy:val('pqBuyer').trim(),lines:lines,deliveryPhoto:pqPhotoData||undefined};
     return apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)}).then(poJson);
   }).then(function(po){
-    closeModal();toast('สร้าง PO แล้ว',po.id,'ok');irRows=[];irUndoStack=[];return irPoLoad(po.id);
+    closeModal();toast('สร้าง PO แล้ว',po.id,'ok');irLoadQueue();return pqAfterCreate(po.id);
   }).catch(function(e){btn.disabled=false;fail(e.message);});
 }
 (function(){var go=$('#irNewPo');if(go)go.onclick=pqOpenModal;})();

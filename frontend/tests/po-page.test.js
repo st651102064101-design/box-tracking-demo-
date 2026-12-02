@@ -53,6 +53,15 @@ describe('the quick purchase order pop-up', () => {
     expect(html).toContain("function irDequeue(id){irQueueInfo=irQueueInfo.filter(");
   });
 
+  it('after creating a PO: receive now or later, remember for today, and a back button', () => {
+    expect(html).toContain('function pqAfterCreate(');
+    expect(html).toContain('id="pqRemember"');
+    expect(html).toContain('id="pqAfterReceive"');
+    expect(html).toContain('id="irBack"');
+    expect(html).toContain('ปิดใบสั่งซื้อนี้');
+    expect(html).not.toContain('>ยกเลิก PO<');
+  });
+
   it('numbers the next PO after the highest one of that day', () => {
     const src = html.slice(html.indexOf('function pqNextId('), html.indexOf('function pqDefaults('));
     const ctx = {};
