@@ -45,28 +45,12 @@ describe('the quick purchase order pop-up', () => {
     expect(run).toContain('irPoLoad(created[0])');
   });
 
-  it('several imported orders wait on Receive to be picked, until closed', () => {
+  it('open POs are shared: the Receive page lists every open PO from the server', () => {
     expect(html).toContain('id="irQueue"');
-    expect(html).toContain('irEnqueue(created)');
-    expect(html).toContain('irDequeue(id);return po;');
-    const queue = html.slice(html.indexOf("var IR_QUEUE="), html.indexOf('function irLoadQueue('));
-    const store = {};
-    const ctx = { localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, irLoadQueue: () => {} };
-    vm.createContext(ctx);
-    vm.runInContext(queue, ctx);
-    ctx.irEnqueue(['A', 'B']);
-    ctx.irEnqueue(['B', 'C']);
-    ctx.irDequeue('B');
-    expect(ctx.irQueueIds()).toEqual(['A', 'C']);
-  });
-
-  it('the order pop-up opens on the choice of manual or Excel', () => {
-    const modal = html.slice(html.indexOf('function pqOpenModal('), html.indexOf('function pqEnsureSupplier('));
-    expect(modal).toContain('id="pqChoice"');
-    expect(modal).not.toContain('pqModeRow');
-    expect(modal).toContain("$('#pqChooseManual').onclick");
-    expect(modal).toContain("$('#pqChooseExcel').onclick");
-    expect(modal).toContain("$('#poImportFile').click();};");
+    expect(html).toContain('PO ที่ยังเปิดอยู่จากทุกเครื่อง');
+    expect(html).toContain('function irLoadQueue(');
+    expect(html).toContain("apiFetch('/api/purchase-orders?status=open'");
+    expect(html).toContain("function irDequeue(id){irQueueInfo=irQueueInfo.filter(");
   });
 
   it('numbers the next PO after the highest one of that day', () => {

@@ -3393,6 +3393,13 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 #tab-receive .ir-stepper{display:flex;align-items:center;gap:6px}
 #tab-receive .ir-stepper button{width:40px;height:40px;border-radius:10px;font-size:20px}
 #tab-receive .ir-stepper input{width:62px;text-align:center;font-size:18px;padding:8px}
+#tab-receive .ir-scan-count{display:grid;justify-items:end;gap:2px;min-width:78px;font-variant-numeric:tabular-nums}
+#tab-receive .ir-scan-count small{font-size:11px;color:var(--muted)}
+#tab-receive .ir-scan-count b{font-size:16px}
+#tab-receive .ir-progress-status{display:block;margin-top:3px;font-size:12px;font-weight:650}
+#tab-receive .inv-row:not(.done):not(.over) .ir-progress-status{color:var(--warn,#f0ad4e)}
+#tab-receive .inv-row.done .ir-progress-status{color:var(--accent)}
+#tab-receive .inv-row.over .ir-progress-status{color:var(--neg,#ff5656)}
 #tab-receive .ir-per{width:56px;padding:4px 6px;font-size:13px;margin-left:6px}
 #tab-receive .ir-add{width:100%;padding:12px;border:1px dashed var(--line);border-radius:14px;background:transparent;color:inherit;font:inherit;cursor:pointer}
 #tab-receive .inv-bar{position:sticky;bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:18px;background:var(--surface2);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.22)}
@@ -3402,6 +3409,11 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
 </style>
 <style id="po-modal-css">
 .pq-modal [hidden],.pq-modal~.mfoot [hidden]{display:none !important}
+.pq-modal #pqExcel:not([hidden]){display:block !important;visibility:visible;opacity:1;min-height:150px;color:var(--ink)}
+.pq-modal .pq-excel-upload{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px;border:1px dashed var(--line2);border-radius:14px;background:var(--surface2)}
+.pq-modal .pq-excel-upload-copy{display:grid;gap:4px;min-width:0}
+.pq-modal .pq-excel-upload-copy b{font-size:14px}
+.pq-modal .pq-excel-upload-copy small{color:var(--muted);font-size:12px}
 .pq-modal .pq-choice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 4px}
 .pq-modal .pq-pick{display:grid;gap:6px;text-align:left;padding:22px 18px;border-radius:16px;border:1px solid var(--line);background:var(--surface2);color:inherit;cursor:pointer;font:inherit}
 .pq-modal .pq-pick b{font-size:18px}
@@ -3428,22 +3440,22 @@ html[data-theme="dark"] .loc-chip.active{background:var(--ink);color:var(--bg);}
   <div class="hero">
     <div class="eyebrow reveal">ของใหม่</div>
     <h1 class="h-title reveal d1">รับเข้าคลัง</h1>
-    <p class="h-sub reveal d2">เลือกใบสั่งซื้อ (ถ้ามี) ตั้งค่ารับเข้า แล้วยิงกล่องทีละใบ — ยังไม่บันทึกจนกว่าจะกดยืนยัน</p>
+    <p class="h-sub reveal d2">เลือก PO ที่จะรับ แล้วสแกนสินค้าเพื่อตรวจยอดที่มาส่งจริง — รับไม่ครบได้และ PO จะคงเปิดไว้</p>
   </div>
   <div id="invRecv" class="inv-recv" hidden>
     <div class="ir-steps"><span class="ir-step on" id="irStep1"><i>1</i>สร้างใบสั่งซื้อ</span><span class="ir-line"></span><span class="ir-step" id="irStep2"><i>2</i>รับสินค้า</span></div>
     <div class="card inv-card">
       <div class="inv-head"><b>ใบสั่งซื้อ</b></div>
       <button type="button" class="btn accent ir-new" id="irNewPo">+ สร้าง PO เพื่อรับสินค้า</button>
-      <div id="irQueueBox" hidden><div class="muted small" style="margin:12px 0 4px;">PO ที่นำเข้าและรอรับของ — แตะเพื่อรับ</div><div id="irQueue" class="ir-cards"></div></div>
+      <div class="inv-search" style="margin-top:10px;"><input id="irPoNumberSearch" placeholder="กรอกเลข PO จริงเพื่อค้นหา" autocomplete="off"><button type="button" class="btn ghost" id="irFindPo">ค้นหา PO</button></div>
+      <div id="irQueueBox" hidden><div class="muted small" style="margin:12px 0 4px;">PO ที่ยังเปิดอยู่จากทุกเครื่อง — เลือกรับร่วมกันได้</div><div id="irQueue" class="ir-cards"></div><div id="irQueueEmpty" class="muted small" style="padding:14px 4px;" hidden></div></div>
       <div id="invPoBar" class="inv-po-bar" hidden></div>
     </div>
     <div class="card inv-card" id="irItemsCard">
       <div class="inv-head"><b>รายการสินค้าที่รับ</b><span class="rcv-count" id="invCount">0 กล่อง</span></div>
-      <div class="inv-search ir-scan"><input id="invScan" placeholder="ยิงบาร์โค้ดสินค้า/กล่อง หรือพิมพ์ชื่อ แล้วกด Enter" autocomplete="off" list="invItemList"><datalist id="invItemList"></datalist><button type="button" class="btn ghost" id="irClear" title="ล้าง" hidden>✕</button></div>
-      <div class="muted small" id="invHint">ยิงได้เลย ระบบจับคู่กับรายการให้เอง · ไม่มีบาร์โค้ด? พิมพ์ชื่อสินค้าแล้วกด Enter</div>
+      <div class="inv-search ir-scan"><input id="invScan" placeholder="ยิงบาร์โค้ดสินค้า/กล่อง แล้วกด Enter" autocomplete="off"><datalist id="invItemList"></datalist><button type="button" class="btn ghost" id="irClear" title="ล้าง" hidden>✕</button></div>
+      <div class="row" style="justify-content:space-between;gap:10px;margin:6px 0 10px;"><div class="muted small" id="invHint">บาร์โค้ดใหม่จะให้เลือกสินค้าใน PO และระบุจำนวนต่อแพ็ก</div><button type="button" class="btn ghost sm" id="irManualEntry">ค้นหาชื่อ/รหัส แล้วกรอกจำนวน</button></div>
       <div id="invRows"></div>
-      <button type="button" class="ir-add" id="invItemAddBtn">+ เพิ่มรายการสินค้า</button>
     </div>
     <div class="inv-bar" id="irBar">
       <div class="inv-sum" id="invSum"></div>
@@ -8838,6 +8850,11 @@ function applySystem(){
   var sub=$('#tab-gatein .h-sub');
   if(sub){if(!sub.dataset.full)sub.dataset.full=sub.textContent;
     sub.textContent=id==='rfidgate'?'ขับกล่องผ่านประตู เครื่อง FX9600 อ่านแท็กและรับเข้าคลังให้':sub.dataset.full;}
+  /* The receive tab has a different UI for Inventory (PO-first); refresh it
+     after the active system loads so a restored receive tab does not retain
+     the generic receive form from the static page. */
+  var receiveTab=$('#tab-receive');
+  if(receiveTab&&receiveTab.classList.contains('active'))renderReceive();
   ensureSetupSub();
 }
 function chooseSystem(id){
@@ -15243,28 +15260,51 @@ function irShow(){
   var on=poInvMode(),p=$('#invRecv');if(!p)return;
   var st=document.querySelector('#tab-receive .rcv-steps'),ab=document.querySelector('#tab-receive .rcv-actionbar');
   if(st)st.hidden=on;if(ab)ab.hidden=on;p.hidden=!on;
-  if(on){irLoadLists();if(!irRows.length&&!irPo)irRestoreDraft();irRender();}
+  if(on){irStartPolling();irLoadLists();if(!irRows.length&&!irPo)irRestoreDraft();irRender();}
 }
-/* Orders imported from one file wait here until each is received (or
-   cancelled); only the ones still open are offered. */
-var IR_QUEUE='smarttrace_inv_receive_queue',irQueueInfo=[];
-function irQueueIds(){try{var a=JSON.parse(localStorage.getItem(IR_QUEUE)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
-function irQueueSet(ids){try{localStorage.setItem(IR_QUEUE,JSON.stringify(ids));}catch(e){}}
-function irEnqueue(ids){var have=irQueueIds();ids.forEach(function(i){if(have.indexOf(i)<0)have.push(i);});irQueueSet(have);irLoadQueue();}
-function irDequeue(id){irQueueSet(irQueueIds().filter(function(i){return i!==id;}));irQueueInfo=irQueueInfo.filter(function(p){return p.id!==id;});}
+/* Open POs come from the shared server DB, never from this browser's local queue. */
+var irQueueInfo=[],irPollTimer=null,irQueueLoading=false,irQueueError=false,poBarcodeMap={};
+function irEnqueue(){irLoadQueue();}
+function irDequeue(id){irQueueInfo=irQueueInfo.filter(function(p){return p.id!==id;});}
 function irLoadQueue(){
-  var ids=irQueueIds();if(!ids.length){irQueueInfo=[];irRender();return;}
+  irQueueLoading=true;irQueueError=false;irRender();
   apiFetch('/api/purchase-orders?status=open',{headers:authHeaders()}).then(poJson).then(function(d){
-    irQueueInfo=(d.items||[]).filter(function(p){return ids.indexOf(p.id)>=0;});
-    irQueueSet(ids.filter(function(i){return irQueueInfo.some(function(p){return p.id===i;});}));
-    irRender();
+    var open=(d.items||[]).filter(function(p){return (p.lines||[]).some(function(l){return !!l.itemId;});});
+    return Promise.all(open.map(function(p){return apiFetch('/api/items/po/'+encodeURIComponent(p.id)+'/progress',{headers:authHeaders()}).then(poJson).catch(function(){return null;});}))
+      .then(function(progress){irQueueInfo=progress.filter(Boolean);irQueueLoading=false;irRender();});
+  }).catch(function(){irQueueLoading=false;irQueueError=true;irRender();});
+}
+function irRefreshProgress(id){
+  return apiFetch('/api/items/po/'+encodeURIComponent(id)+'/progress',{headers:authHeaders()}).then(poJson).then(function(d){
+    if(!irPo||irPo.id!==id)return;
+    irPo=d;d.lines.forEach(function(l){var r=irRows.filter(function(x){return x.itemId===l.itemId;})[0];if(r){r.poQty=l.qty;r.poRecv=l.received;r.code=l.code||r.code;}});irRender();
   }).catch(function(){});
+}
+function irStartPolling(){
+  if(irPollTimer)return;
+  irPollTimer=setInterval(function(){var tab=$('#tab-receive');if(!poInvMode()||!tab||!tab.classList.contains('active'))return;irLoadQueue();if(irPo)irRefreshProgress(irPo.id);},15000);
+}
+function irFindPo(){
+  var id=val('irPoNumberSearch').trim();if(!id){toast('กรอกเลข PO ก่อนค้นหา',null,'err');$('#irPoNumberSearch').focus();return;}
+  var btn=$('#irFindPo');btn.disabled=true;
+  apiFetch('/api/purchase-orders/'+encodeURIComponent(id),{headers:authHeaders()}).then(poJson).then(function(po){
+    if(po.status!=='open')throw new Error('PO นี้ปิดแล้ว ไม่สามารถรับเพิ่มได้');
+    if(!(po.lines||[]).some(function(l){return !!l.itemId;}))throw new Error('PO นี้ไม่มีรายการสินค้า Inventory');
+    irRows=[];irUndoStack=[];return irPoLoad(po.id);
+  }).catch(function(e){
+    if(e.message&&e.message.indexOf('ไม่พบใบสั่งซื้อ')>=0&&window.confirm('ยังไม่มี PO เลข '+id+' ในระบบ ต้องการสร้าง PO ใบนี้ตอนนี้ไหม?')){
+      pqIdTouched=true;pqOpenModal();pqSetMode('manual');setv('pqId',id);setTimeout(function(){var f=$('#pqSupplier');if(f)f.focus();},100);
+    }else toast('ค้นหา PO ไม่สำเร็จ',e.message,'err');
+  }).then(function(){btn.disabled=false;});
 }
 function irLoadLists(){
   irLoadQueue();
-  apiFetch('/api/items',{headers:authHeaders()}).then(poJson).then(function(d){
-    poItemsCache=d.items||[];
-    $('#invItemList').innerHTML=poItemsCache.map(function(it){return '<option value="'+esc(it.name)+'"></option>';}).join('');
+  Promise.all([
+    apiFetch('/api/items',{headers:authHeaders()}).then(poJson),
+    apiFetch('/api/items/barcodes',{headers:authHeaders()}).then(poJson).catch(function(){return {barcodes:[]};})
+  ]).then(function(res){
+    poItemsCache=res[0].items||[];poBarcodeMap={};(res[1].barcodes||[]).forEach(function(b){poBarcodeMap[String(b.barcode).toLowerCase()]=b;});
+    var dl=$('#invItemList');if(dl)dl.innerHTML=poItemsCache.map(function(it){return '<option value="'+esc(it.name)+'"></option>';}).join('');
     irRender();
   }).catch(function(){});
 }
@@ -15272,21 +15312,23 @@ function irBeep(ok){
   try{var C=window.AudioContext||window.webkitAudioContext;var a=new C(),o=a.createOscillator(),g=a.createGain();o.frequency.value=ok?880:220;g.gain.value=0.08;o.connect(g);g.connect(a.destination);o.start();setTimeout(function(){o.stop();a.close();},ok?90:260);}catch(e){}
   try{if(navigator.vibrate)navigator.vibrate(ok?30:[70,50,70]);}catch(e){}
 }
-function irCount(r){return r.tags.length+r.extra;}
+function irCount(r){return r.tags.length+r.extra+(r.manualQty||0);}
+function irReceivedNow(r){return (r.tags.length+r.extra)*(r.perBox||1)+(r.manualQty||0);}
+function irDateLabel(value){if(!value)return '-';var d=new Date(value);return isNaN(d.getTime())?String(value):d.toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric'});}
 function irPoLoad(id){
   return apiFetch('/api/items/po/'+encodeURIComponent(id)+'/progress',{headers:authHeaders()}).then(poJson).then(function(d){
     irPo=d;
     d.lines.forEach(function(l){
       var r=irRows.filter(function(x){return x.itemId===l.itemId;})[0];
-      if(r){r.poQty=l.qty;r.poRecv=l.received;r.code=l.code||r.code;}
-      else irRows.push({itemId:l.itemId,name:l.name,unit:l.unit,code:l.code||'',poQty:l.qty,poRecv:l.received,perBox:1,tags:[],extra:0});
+      if(r){r.poQty=l.qty;r.poRecv=l.received;r.code=l.code||r.code;r.unit=l.unit||r.unit;}
+      else irRows.push({itemId:l.itemId,name:l.name,unit:l.unit,code:l.code||'',poQty:l.qty,poRecv:l.received,perBox:1,tags:[],extra:0,manualQty:0});
     });
     irRender();setTimeout(function(){var s=$('#invScan');if(s)s.focus();},0);
   });
 }
 function irRowFor(it){
   var i=irRows.findIndex(function(r){return r.itemId===it.id;});
-  if(i<0){irRows.push({itemId:it.id,name:it.name,unit:it.unit||'',code:it.code||'',poQty:null,poRecv:null,perBox:1,tags:[],extra:0});i=irRows.length-1;}
+  if(i<0){irRows.push({itemId:it.id,name:it.name,unit:it.unit||'',code:it.code||'',poQty:null,poRecv:null,perBox:1,tags:[],extra:0,manualQty:0});i=irRows.length-1;}
   return i;
 }
 function irBump(i,how,tag){
@@ -15294,49 +15336,54 @@ function irBump(i,how,tag){
   if(how==='tag')r.tags.push(tag);else r.extra++;
   irUndoStack.push({i:i,how:how,tag:tag});irActive=i;irBeep(true);irRender();
 }
+function irManualOpen(query){
+  if(!irPo)return;
+  var q=String(query||'').trim().toLowerCase();
+  var rows=irRows.map(function(r,i){return {i:i,name:r.name,code:r.code||'',unit:r.unit||'',qty:r.poQty,received:(r.poRecv||0)+irReceivedNow(r)};}).filter(function(r){return r.qty!=null;});
+  openModal('<div class="mhead"><h3>ค้นหาสินค้าใน PO</h3><button class="x" data-close>'+IC('close')+'</button></div><div class="mbody">'
+    +'<input id="irManualSearch" type="search" placeholder="พิมพ์ชื่อหรือรหัสสินค้า" autocomplete="off" value="'+esc(query||'')+'" style="width:100%;margin-bottom:10px;">'
+    +'<label class="small">จำนวนที่รับ <input id="irManualQty" type="number" min="1" step="1" value="1" style="width:100%;margin:5px 0 12px;"></label>'
+    +'<div id="irManualList" style="display:grid;gap:8px;">'+rows.map(function(r){return '<button type="button" class="btn ghost" data-ir-manual="'+r.i+'" data-ir-manual-search="'+esc((r.name+' '+r.code).toLowerCase()).replace(/"/g,'&quot;')+'" style="justify-content:space-between;text-align:left;"><span>'+esc(r.name)+'<small style="display:block;">'+esc(r.code||r.unit||'')+'</small></span><small>รับแล้ว '+r.received+' / '+r.qty+' '+esc(r.unit||'หน่วย')+'</small></button>';}).join('')+'</div><div id="irManualEmpty" class="muted small" hidden>ไม่พบสินค้าใน PO</div>'
+    +'</div><div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button></div>');
+  var input=$('#irManualSearch');input.addEventListener('input',function(){var text=this.value.trim().toLowerCase(),n=0;document.querySelectorAll('[data-ir-manual]').forEach(function(b){var show=(b.getAttribute('data-ir-manual-search')||'').indexOf(text)>=0;b.hidden=!show;if(show)n++;});$('#irManualEmpty').hidden=n>0;});
+  document.querySelectorAll('[data-ir-manual]').forEach(function(b){b.onclick=function(){var i=Number(b.getAttribute('data-ir-manual')),qty=Math.floor(Number(val('irManualQty'))||0);if(qty<1){toast('ใส่จำนวนรับอย่างน้อย 1',null,'err');return;}closeModal();irRows[i].manualQty=(irRows[i].manualQty||0)+qty;irActive=i;irBeep(true);irRender();};});
+  input.focus();
+}
 /* One field takes everything: an item barcode or code, a box tag, or an item
    name typed by hand. */
 function irScan(value){
   var v=(typeof value==='string'?value:val('invScan')).trim();setv('invScan','');if(!v||!irPo)return;
   var low=v.toLowerCase();
   for(var k=0;k<irRows.length;k++){if(irRows[k].tags.indexOf(v)>=0){irBeep(false);toast('ยิงกล่องนี้ไปแล้ว',v,'err');return;}}
-  var it=poItemsCache.filter(function(x){return (x.code&&x.code.toLowerCase()===low)||x.id.toLowerCase()===low||x.name.trim().toLowerCase()===low;})[0];
-  if(it){irBump(irRowFor(it),'extra');return;}
+  var mapped=poBarcodeMap[low];
+  if(mapped){var mappedLine=irRows.findIndex(function(r){return r.itemId===mapped.itemId&&r.poQty!=null;});if(mappedLine<0){irBeep(false);toast('สินค้านี้ไม่มีใน PO ที่เลือก',mapped.name,'err');return;}irRows[mappedLine].perBox=Number(mapped.unitsPerPack)||1;irBump(mappedLine,'extra');return;}
+  var it=poItemsCache.filter(function(x){return (x.code&&x.code.toLowerCase()===low)||x.id.toLowerCase()===low;})[0];
+  if(it){
+    var line=irRows.findIndex(function(r){return r.itemId===it.id&&r.poQty!=null;});
+    if(line<0){irBeep(false);toast('สินค้านี้ไม่มีใน PO ที่เลือก',it.name,'err');return;}
+    irBump(line,'extra');return;
+  }
+  var exactName=irRows.findIndex(function(r){return r.poQty!=null&&r.name.trim().toLowerCase()===low;});
+  if(exactName>=0){irManualOpen(irRows[exactName].name);return;}
+  var possible=irRows.filter(function(r){return r.poQty!=null&&(r.name.toLowerCase().indexOf(low)>=0||(r.code||'').toLowerCase().indexOf(low)>=0);});
+  if(possible.length){irManualOpen(v);return;}
   if(S.boxes[v]){irBeep(false);toast('กล่องนี้มีในระบบแล้ว',v,'err');return;}
   irAsk(v);
 }
 /* A barcode the system does not know: once, say what it is. */
 function irAsk(code){
   irBeep(false);
-  var cands=irRows.map(function(r,i){return {i:i,name:r.name};});
+  var cands=irRows.map(function(r,i){return {i:i,name:r.name,code:r.code||'',unit:r.unit||'',qty:r.poQty,received:(r.poRecv||0)+irReceivedNow(r)};}).filter(function(r){return r.qty!=null;});
   openModal('<div class="mhead"><h3>บาร์โค้ดนี้คืออะไร</h3><button class="x" data-close>'+IC('close')+'</button></div>'
-    +'<div class="mbody"><div class="muted small" style="margin-bottom:10px;">'+esc(code)+'</div>'
-    +'<label class="small" style="display:flex;gap:8px;align-items:center;margin-bottom:10px;"><input type="checkbox" id="irAskCode"> เป็นบาร์โค้ดสินค้า (จำไว้ ครั้งหน้ายิงแล้วนับเอง)</label>'
-    +(cands.length?'<div style="display:grid;gap:8px;">'+cands.map(function(c){return '<button type="button" class="btn ghost" data-ir-pick="'+c.i+'" style="justify-content:flex-start;">'+esc(c.name)+'</button>';}).join('')+'</div>':'')
-    +'<div class="field" style="margin-top:12px;"><label>หรือสินค้าอื่น</label><input id="irAskName" list="invItemList" placeholder="พิมพ์ชื่อสินค้า" autocomplete="off"></div>'
-    +'</div><div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn accent" id="irAskOk">ใช้สินค้านี้</button></div>');
-  var done=function(i){
-    var asCode=$('#irAskCode').checked;closeModal();
-    if(!asCode){irBump(i,'tag',code);return;}
-    var r=irRows[i];
-    apiFetch('/api/items/'+encodeURIComponent(r.itemId),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({code:code})})
-      .then(poJson).then(function(it){r.code=code;poItemsCache=poItemsCache.map(function(x){return x.id===it.id?it:x;});irBump(i,'extra');})
-      .catch(function(e){toast('บันทึกบาร์โค้ดไม่ได้',e.message,'err');});
-  };
-  document.querySelectorAll('[data-ir-pick]').forEach(function(b){b.onclick=function(){done(Number(b.getAttribute('data-ir-pick')));};});
-  $('#irAskOk').onclick=function(){
-    var name=val('irAskName').trim();if(!name){toast('เลือกหรือพิมพ์ชื่อสินค้า',null,'err');return;}
-    irItemByName(name).then(function(it){done(irRowFor(it));}).catch(function(e){toast('ไม่สำเร็จ',e.message,'err');});
-  };
-}
-function irItemByName(name){
-  var key=name.trim().toLowerCase();
-  var found=poItemsCache.filter(function(it){return it.name.trim().toLowerCase()===key;})[0];
-  return found?Promise.resolve(found):apiFetch('/api/items',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({name:name.trim(),category:''})}).then(poJson).then(function(it){poItemsCache.push(it);return it;});
-}
-function irAddItem(){
-  var name=window.prompt('ชื่อสินค้าที่จะเพิ่ม');if(!name||!name.trim())return;
-  irItemByName(name).then(function(it){irActive=irRowFor(it);irRender();}).catch(function(e){toast('เพิ่มสินค้าไม่สำเร็จ',e.message,'err');});
+    +'<div class="mbody"><div style="margin-bottom:8px;"><b>บาร์โค้ด: '+esc(code)+'</b></div><div class="muted small" style="margin-bottom:12px;">เลือกรายการสินค้าใน PO และระบุจำนวนสินค้าในแพ็ก/ลังนี้</div>'
+    +'<label class="small">จำนวนต่อแพ็ก <input id="irPackQty" type="number" min="1" step="1" value="1" style="width:100%;margin:5px 0 10px;"></label>'
+    +'<label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:12px;"><input id="irRememberBarcode" type="checkbox"><span>บาร์โค้ดนี้ซ้ำเหมือนกันทุกแพ็ก ให้จำรหัสและจำนวนต่อแพ็กไว้ใช้ครั้งหน้า<br><small class="muted">ถ้าบาร์โค้ดไม่ซ้ำ เป็นรหัสเฉพาะของกล่อง ให้เว้นว่าง</small></span></label>'
+    +(cands.length?'<input id="irPickSearch" type="search" placeholder="ค้นหาสินค้าใน PO…" autocomplete="off" style="width:100%;margin:0 0 10px;">'
+      +'<div id="irPickList" style="display:grid;gap:8px;">'+cands.map(function(c){return '<button type="button" class="btn ghost" data-ir-pick="'+c.i+'" data-ir-search="'+esc(c.name+' '+c.code).replace(/"/g,'&quot;')+'" style="justify-content:space-between;text-align:left;"><span>'+esc(c.name)+'</span><small>รับแล้ว '+c.received+' / '+c.qty+' '+esc(c.unit||'หน่วย')+'</small></button>';}).join('')+'</div><div id="irPickEmpty" class="muted small" hidden>ไม่พบสินค้าใน PO</div>'
+      :'<div class="muted small">PO นี้ไม่มีรายการสินค้าให้เลือก</div>')
+    +'</div><div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button></div>');
+  var search=$('#irPickSearch');if(search){search.addEventListener('input',function(){var q=this.value.trim().toLowerCase(),shown=0;document.querySelectorAll('[data-ir-pick]').forEach(function(b){var match=(b.getAttribute('data-ir-search')||'').toLowerCase().indexOf(q)>=0;b.hidden=!match;if(match)shown++;});$('#irPickEmpty').hidden=shown>0;});search.focus();}
+  document.querySelectorAll('[data-ir-pick]').forEach(function(b){b.onclick=function(){var i=Number(b.getAttribute('data-ir-pick')),units=Math.floor(Number(val('irPackQty'))||0),remember=$('#irRememberBarcode').checked;if(units<1){toast('จำนวนต่อแพ็กต้องมากกว่า 0',null,'err');return;}var r=irRows[i];closeModal();r.perBox=units;if(!remember){irBump(i,'tag',code);return;}apiFetch('/api/items/barcodes',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({barcode:code,itemId:r.itemId,unitsPerPack:units})}).then(poJson).then(function(saved){poBarcodeMap[String(saved.barcode).toLowerCase()]=Object.assign({},saved,{name:r.name});irBump(i,'extra');}).catch(function(e){toast('จำบาร์โค้ดไม่ได้',e.message,'err');r.perBox=1;irRender();});};});
 }
 function irUndo(){
   var u=irUndoStack.pop();if(!u){toast('ไม่มีการยิงให้ย้อน',null,'err');return;}
@@ -15351,33 +15398,38 @@ function irRender(){
   if(irPo){
     bar.hidden=false;
     bar.innerHTML='<span class="ok">✓</span><span>'+esc(irPo.id)+'</span><span>'+esc(irPo.supplier||'-')+'</span>'
-      +'<small>'+esc((irPo.poDate||'')+(irPo.poTime?' '+irPo.poTime:''))+'</small>'
+      +'<small>สั่งเมื่อ '+esc(irDateLabel(irPo.poDate))+(irPo.poTime?' '+esc(irPo.poTime):'')+'</small>'
+      +'<small>รับเข้ารอบนี้ '+esc(irDateLabel(new Date().toISOString()))+' · บันทึกเวลาจริงเมื่อยืนยัน</small>'
+      +(irPo.receivedAt&&irPo.receivedAt.length?'<small>รับจริงก่อนหน้า: '+irPo.receivedAt.map(irDateLabel).filter(function(x,i,a){return a.indexOf(x)===i;}).join(', ')+'</small>':'<small>ยังไม่มีประวัติรับเข้าที่บันทึกแล้ว</small>')
       +(irPo.requestedBy?'<small>ผู้สั่งซื้อ: '+esc(irPo.requestedBy)+'</small>':'')
+      +(irPo.deliveryPhoto?'<a href="'+esc(irPo.deliveryPhoto)+'" target="_blank" rel="noopener" class="small" style="margin-left:auto;">ดูใบส่งของ</a>':'')
       +'<button type="button" class="btn ghost sm" id="irCancelPo" style="margin-left:auto;">ยกเลิก PO</button>';
-    $('#irCancelPo').onclick=irCancelPo;
   }else{bar.hidden=true;bar.innerHTML='';}
-  $('#irQueueBox').hidden=!!irPo||!irQueueInfo.length;
+  $('#irQueueBox').hidden=!!irPo;
   $('#irQueue').innerHTML=irQueueInfo.map(function(p){
-    var n=(p.lines||[]).reduce(function(s,l){return s+(l.qty||0);},0);
-    return '<button type="button" class="ir-card" data-ir-q="'+esc(p.id)+'"><b>'+esc(p.id)+'</b><small>'+esc(p.supplier||'-')+' · '+(p.lines||[]).length+' รายการ · '+n+' ชิ้น</small></button>';
+    var n=(p.lines||[]).reduce(function(s,l){return s+(l.qty||0);},0),left=(p.lines||[]).reduce(function(s,l){return s+(l.remaining||0);},0);
+    var detail=(p.lines||[]).map(function(l){return esc(l.name)+' '+l.received+'/'+l.qty+' '+esc(l.unit||'หน่วย');}).join(' · ');
+    return '<button type="button" class="ir-card" data-ir-q="'+esc(p.id)+'"><b>'+esc(p.id)+'</b><small>'+esc(p.supplier||'-')+' · '+(p.lines||[]).length+' รายการ · รับแล้ว '+(n-left)+'/'+n+' หน่วย</small><small>'+detail+'</small></button>';
   }).join('');
+  var queueEmpty=$('#irQueueEmpty');if(queueEmpty){queueEmpty.hidden=!!irPo||!!irQueueInfo.length;queueEmpty.textContent=irQueueLoading?'กำลังโหลด PO ที่ยังเปิดอยู่…':(irQueueError?'โหลดรายการ PO ไม่สำเร็จ · ลองรีเฟรชหน้า':'ไม่มี PO ที่เปิดอยู่ · สร้าง PO ใหม่แล้วรายการจะแสดงที่นี่');}
   $('#irClear').hidden=!val('invScan');
   $('#invRows').innerHTML=irRows.map(function(r,i){
-    var now=irCount(r),onPo=r.poQty!=null,got=(r.poRecv||0)+now;
+    var now=irReceivedNow(r),onPo=r.poQty!=null,got=(r.poRecv||0)+now,unit=r.unit||'หน่วย';
     var cls=onPo?(got>r.poQty?' over':(got>=r.poQty?' done':'')):'';
     var pct=onPo&&r.poQty?Math.min(100,Math.round(got*100/r.poQty)):0;
+    var progressStatus=onPo?(got>r.poQty?'เกิน '+(got-r.poQty)+' '+unit:(got>=r.poQty?'ครบแล้ว':'ขาดอีก '+(r.poQty-got)+' '+unit)):'';
     return '<div class="inv-row'+cls+'" data-ir="'+i+'">'
       +'<div class="inv-thumb">📦</div>'
       +'<div class="inv-cell"><b>'+esc(r.name)+'</b><small>รหัส: '+esc(r.code||r.itemId)+(onPo?'':' · ไม่อยู่ใน PO')+'</small>'
-      +(onPo?'<div class="ir-prog"><i style="width:'+pct+'%"></i></div>':'')+'</div>'
-      +'<div class="inv-cell inv-hide-s"><small>จำนวนตาม PO</small><b>'+(onPo?r.poQty+' กล่อง':'—')+'</b></div>'
-      +'<div class="inv-cell inv-hide-s"><small>รับแล้วก่อนหน้า</small><b>'+(onPo?r.poRecv+' กล่อง':'—')+'</b></div>'
-      +'<div class="ir-stepper"><button type="button" class="btn ghost" data-ir-minus="'+i+'">−</button><input type="number" min="0" value="'+now+'" data-ir-set="'+i+'"><button type="button" class="btn accent" data-ir-plus="'+i+'">+</button></div>'
+      +(onPo?'<div class="ir-prog"><i style="width:'+pct+'%"></i></div><small class="ir-progress-status">'+progressStatus+'</small>':'')+'</div>'
+      +'<div class="inv-cell inv-hide-s"><small>จำนวนตาม PO</small><b>'+(onPo?r.poQty+' '+esc(unit):'—')+'</b></div>'
+      +'<div class="inv-cell inv-hide-s"><small>รวมรับแล้ว</small><b>'+(onPo?got+' / '+r.poQty+' '+esc(unit):'—')+'</b>'+(onPo?'<small>ก่อนหน้า '+(r.poRecv||0)+' · รอบนี้ '+now+'</small>':'')+'</div>'
+      +'<div class="ir-scan-count"><small>ยิงแล้ว</small><b>'+(r.tags.length+r.extra)+' แพ็ก</b><small>พิมพ์ '+(r.manualQty||0)+' '+esc(unit)+'</small></div>'
       +'</div>';
   }).join('');
-  var total=irRows.reduce(function(n,r){return n+irCount(r);},0);
-  $('#invCount').textContent=total+' กล่อง';
-  $('#invSum').innerHTML='รับครั้งนี้ <b>'+total+' กล่อง</b> &nbsp;·&nbsp; รวม <b>'+irRows.filter(function(r){return irCount(r)>0;}).length+' รายการ</b>';
+  var total=irRows.reduce(function(n,r){return n+irReceivedNow(r);},0);
+  $('#invCount').textContent=total+' หน่วย';
+  $('#invSum').innerHTML='รับจริงรอบนี้ <b>'+total+' หน่วย</b> &nbsp;·&nbsp; รวม <b>'+irRows.filter(function(r){return irReceivedNow(r)>0;}).length+' รายการ</b>';
   $('#invConfirm').disabled=!total;
   irPersist();
 }
@@ -15385,27 +15437,34 @@ function irRender(){
    made up (AUTO-…) so they can be counted and labelled later. A batch that
    went through is cleared, so a retry never sends it twice. */
 function irConfirm(){
-  var batches=irRows.filter(function(r){return irCount(r)>0;});if(!irPo||!batches.length)return;
-  var warn=irRows.filter(function(r){return r.poQty!=null;}).map(function(r){var got=(r.poRecv||0)+irCount(r);return got<r.poQty?r.name+' ยังขาด '+(r.poQty-got):(got>r.poQty?r.name+' เกิน '+(got-r.poQty):'');}).filter(Boolean);
+  var batches=irRows.filter(function(r){return irReceivedNow(r)>0;});if(!irPo||!batches.length)return;
+  var warn=irRows.filter(function(r){return r.poQty!=null;}).map(function(r){var got=(r.poRecv||0)+irReceivedNow(r);return got<r.poQty?r.name+' ยังขาด '+(r.poQty-got):(got>r.poQty?r.name+' เกิน '+(got-r.poQty):'');}).filter(Boolean);
   if(warn.length&&!window.confirm('ยอดไม่ตรง PO:\n'+warn.join('\n')+'\n\nยืนยันรับต่อไหม')) return;
   var gate=Number(val('rcvGate')),boxType=val('rcvType');
   if(!boxType){toast('ยังไม่ได้ตั้งประเภทกล่อง',null,'err');return;}
   var btn=$('#invConfirm');btn.disabled=true;
   var poId=irPo.id,hdr={'Content-Type':'application/json'},stamp=Date.now().toString(36).toUpperCase(),n=0;
   batches.reduce(function(chain,r){return chain.then(function(){
-    var tags=r.tags.slice();for(var k=0;k<r.extra;k++)tags.push('AUTO-'+stamp+'-'+(++n));
+    var tags=r.tags.slice(),qtyByTag=tags.map(function(){return r.perBox||1;});
+    for(var k=0;k<r.extra;k++){tags.push('AUTO-'+stamp+'-'+(++n));qtyByTag.push(r.perBox||1);}
+    for(var m=0;m<(r.manualQty||0);m++){tags.push('AUTO-'+stamp+'-'+(++n));qtyByTag.push(1);}
     return apiFetch('/api/gate/receive',{method:'POST',headers:Object.assign({},hdr,authHeaders()),body:JSON.stringify({tags:tags,gate:gate,boxType:boxType,poId:poId,recorder:USER,platform:'web'})})
       .then(poJson).then(function(){
-        return tags.reduce(function(c2,t){return c2.then(function(){
-          return apiFetch('/api/items/boxes/'+encodeURIComponent(t),{method:'PUT',headers:Object.assign({},hdr,authHeaders()),body:JSON.stringify({items:[{itemId:r.itemId,qty:r.perBox}]})}).then(poJson);
+        return tags.reduce(function(c2,t,j){return c2.then(function(){
+          return apiFetch('/api/items/boxes/'+encodeURIComponent(t),{method:'PUT',headers:Object.assign({},hdr,authHeaders()),body:JSON.stringify({items:[{itemId:r.itemId,qty:qtyByTag[j]}]})}).then(poJson);
         });},Promise.resolve());
       }).then(function(){r.tags=[];r.extra=0;});
   });},Promise.resolve()).then(function(){
-    /* Each PO is used for one receive, so it is closed once the boxes are in. */
-    return irClosePo(poId).catch(function(e){toast('รับแล้ว แต่ปิด PO ไม่ได้',e.message,'err');});
-  }).then(function(){
-    irBeep(true);toast('รับสินค้าเข้าแล้ว',poId,'ok');irReset();
-    if(typeof syncNow==='function')syncNow();
+    return apiFetch('/api/items/po/'+encodeURIComponent(poId)+'/progress',{headers:authHeaders()}).then(poJson);
+  }).then(function(progress){
+    var complete=progress.lines.length>0&&progress.lines.every(function(l){return l.received>=l.qty;});
+    if(complete){
+      return irClosePo(poId).then(function(){irBeep(true);toast('PO รับครบแล้ว',poId,'ok');irReset();if(typeof syncNow==='function')syncNow();});
+    }
+    irPo=progress;irRows.forEach(function(r){r.tags=[];r.extra=0;});irUndoStack=[];
+    var outstanding=progress.lines.filter(function(l){return l.remaining>0;}).map(function(l){return l.name+' เหลือ '+l.remaining;}).join(' · ');
+    irBeep(true);toast('รับสินค้าแล้ว · PO ยังเปิดอยู่',outstanding||poId,'ok');
+    irRender();if(typeof syncNow==='function')syncNow();
   }).catch(function(e){irBeep(false);toast('รับไม่สำเร็จบางรายการ',e.message,'err');irRender();})
     .then(function(){btn.disabled=false;});
 }
@@ -15415,8 +15474,14 @@ function irReset(){irPo=null;irRows=[];irUndoStack=[];irActive=-1;irClearDraft()
 function irClosePo(id){return apiFetch('/api/purchase-orders/'+encodeURIComponent(id)+'/close',{method:'POST',headers:authHeaders()}).then(poJson).then(function(po){irDequeue(id);return po;});}
 /* A PO that will not be used is closed, so it does not stay open unseen. */
 function irCancelPo(){
-  if(!irPo||!window.confirm('ยกเลิก '+irPo.id+' ?'))return;
-  irClosePo(irPo.id).then(irReset).catch(function(e){toast('ยกเลิก PO ไม่ได้',e.message,'err');});
+  if(!irPo)return;
+  var id=irPo.id,btn=$('#irCancelPo');
+  if(btn)btn.disabled=true;
+  confirmA('ยกเลิก PO '+id+'?','ใบสั่งซื้อจะถูกปิดและนำออกจากคิวรับสินค้า','ยกเลิก PO',true).then(function(ok){
+    if(!ok){if(btn)btn.disabled=false;return;}
+    return irClosePo(id).then(function(){irReset();toast('ยกเลิก PO แล้ว',id,'ok');})
+      .catch(function(e){if(btn)btn.disabled=false;toast('ยกเลิก PO ไม่ได้',e.message,'err');});
+  });
 }
 /* The unfinished receive comes back after a reload, with its own PO. */
 function irRestoreDraft(){
@@ -15434,18 +15499,12 @@ function irRestoreDraft(){
   autoScanBind($('#invScan'),irScan);
   $('#irClear').onclick=function(){setv('invScan','');$('#irClear').hidden=true;$('#invScan').focus();};
   $('#invScan').addEventListener('input',function(){$('#irClear').hidden=!this.value;});
-  $('#invItemAddBtn').onclick=irAddItem;
+  $('#irFindPo').onclick=irFindPo;
+  $('#irPoNumberSearch').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();irFindPo();}});
+  $('#irManualEntry').onclick=function(){irManualOpen('');};
+  $('#invPoBar').addEventListener('click',function(e){if(e.target.closest('#irCancelPo'))irCancelPo();});
   $('#irQueue').addEventListener('click',function(e){var c=e.target.closest('[data-ir-q]');if(!c)return;irRows=[];irUndoStack=[];irPoLoad(c.getAttribute('data-ir-q')).catch(function(err){toast('เปิด PO ไม่ได้',err.message,'err');});});
   $('#irUndo').onclick=irUndo;
-  $('#invRows').addEventListener('click',function(e){
-    var m=e.target.closest('[data-ir-minus]'),pl=e.target.closest('[data-ir-plus]');
-    if(pl){irBump(Number(pl.getAttribute('data-ir-plus')),'extra');return;}
-    if(m){var r=irRows[Number(m.getAttribute('data-ir-minus'))];if(r.extra>0)r.extra--;else if(r.tags.length)r.tags.pop();irRender();}
-  });
-  $('#invRows').addEventListener('change',function(e){
-    var per=e.target.closest('[data-ir-per]'),set=e.target.closest('[data-ir-set]');
-    if(set){var j=Number(set.getAttribute('data-ir-set')),r=irRows[j],want=Math.max(0,Math.floor(Number(set.value)||0));r.extra=Math.max(0,want-r.tags.length);irRender();}
-  });
   $('#invConfirm').onclick=irConfirm;
 })();
 
@@ -15482,8 +15541,10 @@ function pqDefaults(){
 function pqSupplierNames(){return Object.values(S.customers||{}).filter(isSupplierKind).map(function(c){return c.name;}).filter(Boolean).sort();}
 function pqSetMode(m){
   var ex=m==='excel';
-  $('#pqChoice').hidden=true;
-  $('#pqManual').hidden=ex;$('#pqExcel').hidden=!ex;
+  var choice=$('#pqChoice'),manual=$('#pqManual'),excel=$('#pqExcel');
+  choice.hidden=true;choice.style.display='none';
+  manual.hidden=ex;manual.style.display=ex?'none':'';
+  excel.hidden=!ex;excel.style.display=ex?'block':'none';excel.setAttribute('aria-hidden',ex?'false':'true');
   $('#pqSave').hidden=ex;$('#poImportGo').hidden=!ex;
 }
 function pqOpenModal(){
@@ -15493,9 +15554,8 @@ function pqOpenModal(){
     +'<div class="mbody pq-modal">'
     +'<div id="pqChoice" class="pq-choice"><button type="button" class="pq-pick" id="pqChooseManual"><b>กรอกเอง</b><small>พิมพ์ผู้ขาย สินค้า และจำนวน</small></button><button type="button" class="pq-pick" id="pqChooseExcel"><b>นำเข้า Excel</b><small>ไฟล์ .xlsx .xls .csv จับคู่คอลัมน์เอง</small></button></div>'
     +'<div id="pqManual" hidden>'
-    +'<div class="field"><label>ผู้ขาย (Supplier)</label>'
-    +(sups.length?'<select id="pqSupplier" class="pq-sup"><option value="">— เลือกผู้ขาย หรือพิมพ์ใหม่ —</option>'+sups.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join('')+'</select>'
-      :'<input id="pqSupplier" class="pq-sup" autocomplete="off" placeholder="ชื่อผู้ขาย"></div>')
+    +'<div class="field"><label for="pqSupplier">ผู้ขาย (Supplier)</label><input id="pqSupplier" class="pq-sup" list="pqSupplierList" autocomplete="off" placeholder="— เลือกผู้ขาย หรือพิมพ์ใหม่ —">'
+    +'<datalist id="pqSupplierList">'+sups.map(function(n){return '<option value="'+esc(n)+'"></option>';}).join('')+'</datalist></div>'
     +'<div class="pq-buyer"><span class="muted small">ผู้สั่งซื้อ:</span><span id="pqBuyerShow"></span></div>'
     +'<div class="field"><label>สินค้า และจำนวน</label><div id="pqLines"></div></div>'
     +'<div class="field"><label>เลขที่ PO</label><input id="pqId" class="mono" autocomplete="off"></div>'
@@ -15505,9 +15565,9 @@ function pqOpenModal(){
     +'<div class="field"><label>ผู้สั่งซื้อ</label><input id="pqBuyer" autocomplete="off"></div>'
     +'</div>'
     +'<div id="pqExcel" hidden>'
-    +'<div class="muted small" style="margin-bottom:8px;">เลือกไฟล์ .xlsx, .xls หรือ .csv แล้วจับคู่คอลัมน์ในไฟล์กับช่องของ PO</div>'
-    +'<div class="row" style="gap:8px;"><button type="button" class="btn ghost" id="poPick">เลือกไฟล์</button><input type="file" id="poImportFile" accept=".xlsx,.xls,.csv" style="display:none;"></div>'
+    +'<div class="pq-excel-upload"><div class="pq-excel-upload-copy"><b>นำเข้าใบสั่งซื้อจาก Excel</b><small>รองรับ .xlsx, .xls และ .csv · เลือกคอลัมน์ให้ตรงกับข้อมูลในไฟล์</small></div><button type="button" class="btn ghost" id="poPick">เลือกไฟล์</button><input type="file" id="poImportFile" accept=".xlsx,.xls,.csv" style="display:none;"></div>'
     +'<div id="poMapBox"></div><div id="poImportPreview"></div></div>'
+    +'<div class="field"><label>รูปใบส่งของ (ไม่บังคับ)</label><div class="row" style="gap:10px;align-items:center;"><button type="button" class="btn ghost sm" id="pqPhotoPick">แนบรูป</button><button type="button" class="btn ghost sm" id="pqPhotoClear" hidden>เอาออก</button><img id="pqPhotoPreview" alt="" style="height:56px;border-radius:8px;display:none;"></div><input type="file" id="pqPhotoFile" accept="image/*" style="display:none;"></div>'
     +'<div id="pqError"></div></div>'
     +'<div class="mfoot"><button class="btn gray" data-close>ยกเลิก</button><button class="btn accent" id="pqSave" hidden>บันทึก PO</button><button class="btn accent" id="poImportGo" hidden>นำเข้า</button></div>');
   var sheet=$('#modalSheet');if(sheet)sheet.style.width='640px';
@@ -15515,6 +15575,10 @@ function pqOpenModal(){
   var showBuyer=function(){$('#pqBuyerShow').textContent=val('pqBuyer')||'-';};showBuyer();
   $('#pqBuyer').addEventListener('input',showBuyer);
   $('#pqId').addEventListener('input',function(){pqIdTouched=true;});
+  pqPhotoData='';
+  $('#pqPhotoPick').onclick=function(){$('#pqPhotoFile').click();};
+  $('#pqPhotoClear').onclick=function(){pqPhotoData='';pqShowPhoto();};
+  $('#pqPhotoFile').onchange=function(){var f=this.files[0];this.value='';if(f)pqReadPhoto(f);};
   $('#pqChooseManual').onclick=function(){pqSetMode('manual');setTimeout(function(){var f=$('#pqSupplier');if(f)f.focus();},50);};
   $('#pqChooseExcel').onclick=function(){pqSetMode('excel');$('#poImportFile').click();};
   $('#poPick').onclick=function(){$('#poImportFile').click();};
@@ -15529,7 +15593,7 @@ function pqOpenModal(){
     if(!pqIdTouched&&$('#pqId')){setv('pqId',pqNextId(d.items||[],val('pqDate')));}
   }).catch(function(){});
   $('#pqSave').onclick=pqSave;
-  $('#pqSupplier').addEventListener('change',function(){if(this.tagName==='SELECT'&&this.value)$('#pqLines .pq-name').focus();});
+  $('#pqSupplier').addEventListener('change',function(){if(this.value.trim())$('#pqLines .pq-name').focus();});
   $('#pqSupplier').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('#pqLines .pq-name').focus();}});
   $('#pqLines').addEventListener('keydown',function(e){
     if(e.key!=='Enter')return;e.preventDefault();
@@ -15575,6 +15639,26 @@ function pqEnsureSupplier(name){
     S.customers[id]={id:id,name:name,kind:'supplier'};if(typeof syncNow==='function')syncNow();
   }).catch(function(e){toast('ยังไม่ได้เพิ่มผู้ขาย',e.message,'err');});
 }
+/* The delivery note is shrunk in the browser to keep the saved order small. */
+var pqPhotoData='';
+function pqShowPhoto(){var im=$('#pqPhotoPreview'),cl=$('#pqPhotoClear');if(!im)return;im.src=pqPhotoData||'';im.style.display=pqPhotoData?'':'none';if(cl)cl.hidden=!pqPhotoData;}
+function pqReadPhoto(file){
+  if(!/^image\//.test(file.type)){toast('ต้องเป็นไฟล์รูปภาพ',null,'err');return;}
+  var reader=new FileReader();
+  reader.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      var max=1280,k=Math.min(1,max/Math.max(img.width,img.height)),cv=document.createElement('canvas');
+      cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      pqPhotoData=cv.toDataURL('image/jpeg',0.8);
+      if(pqPhotoData.length>1400000){toast('รูปใหญ่เกินไป','ลองถ่ายใหม่ให้ใกล้ขึ้น',null);pqPhotoData='';}
+      pqShowPhoto();
+    };
+    img.src=reader.result;
+  };
+  reader.readAsDataURL(file);
+}
 function pqSave(){
   var btn=$('#pqSave');if(!btn||btn.disabled)return;
   var fail=function(m){$('#pqError').innerHTML='<div class="banner bad">'+esc(m)+'</div>';};
@@ -15594,7 +15678,7 @@ function pqSave(){
   if(!val('pqId').trim()){fail('ยังไม่มีเลขที่ PO');return;}
   btn.disabled=true;$('#pqError').innerHTML='';
   pqEnsureSupplier(val('pqSupplier')).then(function(){return poResolveItems(typed);}).then(function(lines){
-    var body={id:val('pqId').trim(),supplier:val('pqSupplier').trim(),poDate:val('pqDate')||undefined,poTime:val('pqTime')||undefined,requestedBy:val('pqBuyer').trim(),lines:lines};
+    var body={id:val('pqId').trim(),supplier:val('pqSupplier').trim(),poDate:val('pqDate')||undefined,poTime:val('pqTime')||undefined,requestedBy:val('pqBuyer').trim(),lines:lines,deliveryPhoto:pqPhotoData||undefined};
     return apiFetch('/api/purchase-orders',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)}).then(poJson);
   }).then(function(po){
     closeModal();toast('สร้าง PO แล้ว',po.id,'ok');irRows=[];irUndoStack=[];return irPoLoad(po.id);
