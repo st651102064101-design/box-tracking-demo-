@@ -73,7 +73,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "WmsWeb"
-        private const val DEFAULT_URL = "http://192.168.3.9:8765/index.html"
+        private const val DEFAULT_URL = "https://st651102064101-design.github.io/wms-lite/"
 
         /**
          * Installed after the page's own script, which boots RFID once and
