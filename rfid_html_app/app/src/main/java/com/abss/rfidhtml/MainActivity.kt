@@ -1,21 +1,18 @@
 package com.abss.rfidhtml
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Bundle
+import android.util.Log
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
 
 /**
- * The whole app: one full-screen WebView showing `rfid_test/index.html` (bundled
- * as an asset), with the Zebra RFID SDK wired into it.
- *
- * This exists because a page loaded in Chrome — however it is served — has no
- * route to the RFIDAPI3 SDK at all. There is no permission to grant: the SDK is
- * a Java library talking to an on-device service, not a web-exposed capability.
- * DataWedge keystroke output is the only thing a plain browser can consume, and
- * it goes through the IME, which is where the per-read delay comes from. Hosting
- * the same HTML here bypasses the keyboard entirely — tag reads land in JS
- * straight off the SDK's callback thread.
+ * Full-screen WebView for WMS Lite. Chrome on the MC3390R cannot see the
+ * RFID reader; this host injects the `rfid` object the page already speaks.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -31,19 +28,32 @@ class MainActivity : AppCompatActivity() {
 
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
-        // A tap-to-play gesture requirement would mute the WebAudio beep until
-        // the operator remembered to tap the screen once.
+        web.settings.useWideViewPort = true
+        web.settings.loadWithOverviewMode = true
         web.settings.mediaPlaybackRequiresUserGesture = false
-        WebView.setWebContentsDebuggingEnabled(true) // chrome://inspect over USB
+        WebView.setWebContentsDebuggingEnabled(true)
 
         val rfid = RfidBridge(applicationContext, web)
         bridge = rfid
-        // The page calls AndroidRfid.connect()/start()/stop(); its presence is
-        // also how index.html detects it is running natively rather than in a
-        // browser under DataWedge.
         web.addJavascriptInterface(rfid, "AndroidRfid")
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(msg: ConsoleMessage): Boolean {
+                Log.d(TAG, "${msg.messageLevel()} ${msg.message()} @${msg.lineNumber()}")
+                return true
+            }
+        }
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                view.evaluateJavascript(SHIM, null)
+            }
+        }
+        web.loadUrl(pageUrl())
+    }
 
-        web.loadUrl("file:///android_asset/index.html")
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (::web.isInitialized) web.loadUrl(pageUrl())
     }
 
     override fun onDestroy() {
@@ -51,5 +61,40 @@ class MainActivity : AppCompatActivity() {
         bridge = null
         web.destroy()
         super.onDestroy()
+    }
+
+    private fun pageUrl(): String {
+        val extra = intent?.getStringExtra("url")?.trim().orEmpty()
+        if (extra.startsWith("http://") || extra.startsWith("https://")) return extra
+        val data = intent?.dataString?.trim().orEmpty()
+        if (data.startsWith("http://") || data.startsWith("https://")) return data
+        return DEFAULT_URL
+    }
+
+    companion object {
+        private const val TAG = "WmsWeb"
+        private const val DEFAULT_URL = "http://192.168.3.9:8765/index.html"
+
+        /**
+         * Installed after the page's own script, which boots RFID once and
+         * gives up when `rfid` is missing. Reset that and boot again.
+         */
+        private const val SHIM = """
+            (function(){
+              if (!window.AndroidRfid) return;
+              var h = window.rfid || (window.rfid = {});
+              h._native = true;
+              h._async = true;
+              h.transport = 'serial';
+              h.enumerate = function(){ AndroidRfid.enumerate(); };
+              h.connect = function(){ AndroidRfid.connect(); };
+              h.stop = function(){ try { AndroidRfid.stop(); } catch (e) {} };
+              h.performInventory = function(){ AndroidRfid.performInventory(); };
+              h.locateTag = function(){ AndroidRfid.locateTag(String(h.tagID || '')); };
+              h.setTagID = function(){ AndroidRfid.setTagID(String(h.tagID || ''), String(h.newTagID || '')); };
+              window.__rfidTrigger = function(down){ if (window.Rfid && Rfid.onTrigger) Rfid.onTrigger(down); };
+              if (window.Rfid) { Rfid.booted = false; Rfid.boot(); }
+            })();
+        """
     }
 }

@@ -2,14 +2,16 @@
 
     <!-- Zebra RFID reader (service enumeration + Bluetooth sled fallback).
          Harmless for the MC3390R integrated reader. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
 
     <application
-        android:label="RFID HTML"
+        android:label="WMS Lite"
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.AppCompat.NoActionBar">
 
         <!-- Qualcomm RFID service used by some Zebra terminals -->
