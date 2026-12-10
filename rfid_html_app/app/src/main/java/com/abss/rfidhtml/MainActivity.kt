@@ -1,30 +1,75 @@
 package com.abss.rfidhtml
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import android.util.Log
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 
 /**
  * Full-screen WebView for WMS Lite. Chrome on the MC3390R cannot see the
  * RFID reader; this host injects the `rfid` object the page already speaks.
+ *
+ * The warehouse server lives on the LAN with no internet, so the host
+ * remembers the last address that loaded and opens it again from the icon.
+ * With no address yet, or when it will not load, a setup screen asks for one.
+ * Holding the back key (or backing out past the first page) brings that
+ * screen up, so the address can be changed on the handheld without adb.
  */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var web: WebView
     private var bridge: RfidBridge? = null
 
+    private lateinit var setup: View
+    private lateinit var setupMsg: TextView
+    private lateinit var setupInput: EditText
+    private lateinit var setupTry: Button
+    private lateinit var setupBack: Button
+
+    /** Address being loaded; saved once its page finishes without error. */
+    private var pending: String? = null
+    private var pendingFailed = false
+    /** A page from the server is loaded behind the setup screen. */
+    private var pageShown = false
+
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         web = WebView(this)
-        setContentView(web)
+        setup = buildSetup()
+        val root = FrameLayout(this)
+        root.addView(web, FrameLayout.LayoutParams(MATCH, MATCH))
+        root.addView(setup, FrameLayout.LayoutParams(MATCH, MATCH))
+        setContentView(root)
 
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
@@ -45,15 +90,38 @@ class MainActivity : AppCompatActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
                 view.evaluateJavascript(SHIM, null)
+                val want = pending ?: return
+                pending = null
+                if (pendingFailed) return
+                saveUrl(want)
+                pageShown = true
+                hideSetup()
+            }
+
+            override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
+                if (!req.isForMainFrame) return
+                Log.w(TAG, "load failed ${req.url}: ${err.errorCode} ${err.description}")
+                pendingFailed = true
+                pageShown = false
+                showSetup(FAIL.replace("%s", req.url.toString()))
             }
         }
-        web.loadUrl(pageUrl())
+
+        val fromIntent = intentUrl(intent)
+        val saved = savedUrl()
+        when {
+            fromIntent != null -> open(fromIntent)
+            saved != null -> open(saved)
+            else -> showSetup("ยังไม่ได้ตั้งที่อยู่เซิร์ฟเวอร์ของคลัง")
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (::web.isInitialized) web.loadUrl(pageUrl())
+        if (!::web.isInitialized) return
+        val url = intentUrl(intent) ?: return
+        open(url)
     }
 
     override fun onDestroy() {
@@ -63,17 +131,251 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun pageUrl(): String {
-        val extra = intent?.getStringExtra("url")?.trim().orEmpty()
-        if (extra.startsWith("http://") || extra.startsWith("https://")) return extra
-        val data = intent?.dataString?.trim().orEmpty()
-        if (data.startsWith("http://") || data.startsWith("https://")) return data
-        return DEFAULT_URL
+    // ── back key: short = back in the page, past its start = setup; long = setup
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            event.startTracking()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
+
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            showSetup("แก้ที่อยู่เซิร์ฟเวอร์")
+            return true
+        }
+        return super.onKeyLongPress(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && event.isTracking && !event.isCanceled) {
+            when {
+                setup.visibility == View.VISIBLE && pageShown -> hideSetup()
+                setup.visibility == View.VISIBLE -> finish()
+                web.canGoBack() -> web.goBack()
+                else -> showSetup("แก้ที่อยู่เซิร์ฟเวอร์ หรือกด \"กลับไปหน้าเดิม\"")
+            }
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    // ── loading and remembering the address ──────────────────────────────────
+    private fun open(url: String) {
+        pending = url
+        pendingFailed = false
+        web.loadUrl(url)
+    }
+
+    private fun intentUrl(i: Intent?): String? {
+        val extra = i?.getStringExtra("url")?.trim().orEmpty()
+        if (isHttp(extra)) return extra
+        val data = i?.dataString?.trim().orEmpty()
+        if (isHttp(data)) return data
+        return null
+    }
+
+    private fun prefs() = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun savedUrl(): String? = prefs().getString(KEY_URL, null)?.takeIf { isHttp(it) }
+    private fun saveUrl(url: String) {
+        if (url == savedUrl()) return
+        prefs().edit().putString(KEY_URL, url).apply()
+        Log.i(TAG, "server address saved: $url")
+    }
+
+    /** Ask the server's /api/health first, so a wrong address says so plainly. */
+    private fun tryConnect() {
+        val url = normalize(setupInput.text.toString())
+        if (url == null) {
+            setupMsg.text = "พิมพ์ไอพีของเครื่องเซิร์ฟเวอร์ เช่น 192.168.1.20:8790"
+            return
+        }
+        setupInput.setText(url)
+        setupInput.setSelection(url.length)
+        setupTry.isEnabled = false
+        setupMsg.text = "กำลังเชื่อมต่อ $url …"
+        thread(name = "wms-health") {
+            val problem = health(url)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                setupTry.isEnabled = true
+                if (problem == null) {
+                    hideKeyboard()
+                    setupMsg.text = "เชื่อมต่อได้ กำลังเปิดหน้า…"
+                    open(url)
+                } else {
+                    setupMsg.text = "เชื่อมต่อ $url ไม่ได้\n$problem\n\n$CHECK"
+                }
+            }
+        }
+    }
+
+    /** null = the server answered; otherwise a short Thai reason. */
+    private fun health(base: String): String? {
+        val u = Uri.parse(base)
+        val origin = "${u.scheme}://${u.encodedAuthority}/"
+        return try {
+            val c = URL(origin + "api/health").openConnection() as HttpURLConnection
+            c.connectTimeout = 4000
+            c.readTimeout = 4000
+            c.useCaches = false
+            try {
+                val code = c.responseCode
+                if (code == 200) null else "เครื่องนี้ตอบรหัส $code (ไม่ใช่เซิร์ฟเวอร์ WMS Lite หรือพอร์ตผิด)"
+            } finally {
+                c.disconnect()
+            }
+        } catch (e: java.net.SocketTimeoutException) {
+            "หมดเวลารอ (ไอพีผิด หรืออยู่คนละวง Wi-Fi)"
+        } catch (e: java.net.ConnectException) {
+            "ไม่มีโปรแกรมรอที่พอร์ตนี้ (พอร์ตผิด หรือเซิร์ฟเวอร์ไม่ได้เปิด)"
+        } catch (e: Exception) {
+            e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
+        }
+    }
+
+    // ── setup screen: native views, so it works with no page loaded at all ───
+    private fun buildSetup(): View {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(24), dp(20), dp(24))
+        }
+        col.addView(TextView(this).apply {
+            text = "ตั้งที่อยู่เซิร์ฟเวอร์ WMS"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(INK)
+        })
+        setupMsg = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            setTextColor(INK)
+            setPadding(0, dp(12), 0, dp(16))
+        }
+        col.addView(setupMsg)
+        col.addView(TextView(this).apply {
+            text = "ที่อยู่เซิร์ฟเวอร์ (ไอพี:พอร์ต)"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextColor(MUTED)
+        })
+        setupInput = EditText(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            imeOptions = EditorInfo.IME_ACTION_GO
+            isSingleLine = true
+            minHeight = dp(64)
+            setOnEditorActionListener { _, action, _ ->
+                if (action == EditorInfo.IME_ACTION_GO || action == EditorInfo.IME_ACTION_DONE) {
+                    tryConnect(); true
+                } else false
+            }
+        }
+        col.addView(setupInput, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        setupTry = bigButton("ลองเชื่อมต่อ", PRIMARY, Color.WHITE) { tryConnect() }
+        col.addView(setupTry, buttonLp(dp(16)))
+        setupBack = bigButton("กลับไปหน้าเดิม", GREY, INK) { hideSetup() }
+        col.addView(setupBack, buttonLp(dp(12)))
+        col.addView(bigButton("ใช้ตัวลอง (GitHub Pages ต้องมีอินเทอร์เน็ต)", GREY, INK) {
+            hideKeyboard()
+            setupMsg.text = "กำลังเปิดตัวลอง…"
+            open(DEMO_URL)
+        }, buttonLp(dp(12)))
+
+        col.addView(TextView(this).apply {
+            text = "ครั้งต่อไปกดไอคอนแล้วเข้าที่อยู่นี้เอง\nจะแก้ที่อยู่ภายหลัง: กดปุ่มย้อนกลับค้างไว้"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(MUTED)
+            setPadding(0, dp(24), 0, 0)
+        })
+
+        return ScrollView(this).apply {
+            setBackgroundColor(Color.WHITE)
+            isFillViewport = true
+            addView(col, ViewGroup.LayoutParams(MATCH, WRAP))
+            visibility = View.GONE
+            isClickable = true // swallow taps meant for the page behind
+        }
+    }
+
+    private fun showSetup(message: String) {
+        setupMsg.text = message
+        val current = pending ?: savedUrl()
+        if (current != null) {
+            setupInput.setText(current)
+            setupInput.setSelection(current.length)
+        } else {
+            setupInput.setText(BLANK)
+            setupInput.setSelection("http://".length)
+        }
+        setupBack.visibility = if (pageShown) View.VISIBLE else View.GONE
+        setup.visibility = View.VISIBLE
+        setup.bringToFront()
+    }
+
+    private fun hideSetup() {
+        hideKeyboard()
+        setup.visibility = View.GONE
+        web.requestFocus()
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(setupInput.windowToken, 0)
+    }
+
+    private fun bigButton(label: String, bg: Int, fg: Int, onTap: () -> Unit) = Button(this).apply {
+        text = label
+        isAllCaps = false
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+        setTextColor(fg)
+        setBackgroundColor(bg)
+        minHeight = dp(64)
+        gravity = Gravity.CENTER
+        setOnClickListener { onTap() }
+    }
+
+    private fun buttonLp(top: Int) = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = top }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
 
     companion object {
         private const val TAG = "WmsWeb"
-        private const val DEFAULT_URL = "https://st651102064101-design.github.io/wms-lite/"
+        private const val PREFS = "wms_host"
+        private const val KEY_URL = "server_url"
+        private const val DEMO_URL = "https://st651102064101-design.github.io/wms-lite/"
+        private const val BLANK = "http://:8790/"
+        private const val CHECK = "ตรวจว่าปืนต่อ Wi-Fi วงเดียวกับเซิร์ฟเวอร์ และเปิดเซิร์ฟเวอร์อยู่"
+        private const val FAIL = "เปิด %s ไม่ได้\n$CHECK แล้วกด \"ลองเชื่อมต่อ\""
+        private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+        private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+        private val INK = Color.rgb(0x11, 0x18, 0x27)
+        private val MUTED = Color.rgb(0x4B, 0x55, 0x63)
+        private val GREY = Color.rgb(0xE5, 0xE7, 0xEB)
+        private val PRIMARY = Color.rgb(0x25, 0x63, 0xEB)
+
+        private fun isHttp(s: String) = s.startsWith("http://") || s.startsWith("https://")
+
+        /**
+         * "192.168.1.20" → "http://192.168.1.20:8790/"; "192.168.1.20:9000" →
+         * "http://192.168.1.20:9000/". An address typed with http(s):// keeps
+         * its port (or none); a bare origin gets a trailing slash. null = no host.
+         */
+        internal fun normalize(raw: String): String? {
+            var s = raw.trim().replace(" ", "")
+            if (s.isEmpty()) return null
+            val typedScheme = isHttp(s)
+            if (!typedScheme) s = "http://$s"
+            val u = Uri.parse(s)
+            val host = u.host
+            if (host.isNullOrEmpty()) return null
+            val port = if (u.port == -1 && !typedScheme) 8790 else u.port
+            val path = u.encodedPath.takeUnless { it.isNullOrEmpty() } ?: "/"
+            val b = StringBuilder().append(u.scheme).append("://").append(host)
+            if (port != -1) b.append(':').append(port)
+            b.append(path)
+            u.encodedQuery?.let { b.append('?').append(it) }
+            return b.toString()
+        }
 
         /**
          * Installed after the page's own script, which boots RFID once and
