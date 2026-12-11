@@ -122,11 +122,12 @@ class RfidBridge(private val context: Context, private val web: WebView) {
     @JavascriptInterface
     fun vibrate(pattern: String) {
         try {
+            Log.i(TAG, "vibrate($pattern)")
             val ms = pattern.split(',').mapNotNull { it.trim().toLongOrNull() }.map { it.coerceIn(0L, 1000L) }
             if (ms.isEmpty() || ms.size > 12) return
             @Suppress("DEPRECATION")
             val v = context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator ?: return
-            if (!v.hasVibrator()) return
+            if (!v.hasVibrator()) { Log.w(TAG, "vibrate: no vibrator"); return }
             // Pages give on,off,on…; the system wants a leading delay.
             val wave = longArrayOf(0L) + ms.toLongArray()
             if (android.os.Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(wave, -1))
