@@ -12,6 +12,7 @@ import android.webkit.WebView
 import com.zebra.rfid.api3.*
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Zebra RFIDAPI3 → WebView bridge, cut down to exactly what a "one input,
@@ -50,6 +51,13 @@ class RfidBridge(private val context: Context, private val web: WebView) {
     @Volatile private var sawLocation = false
     @Volatile private var opGen = 0
     @Volatile private var wantRfidTrigger = false
+
+    /** Native-side counter so a mode sweep measures the radio, not the WebView. */
+    private val benchOn = AtomicBoolean(false)
+    private val benchReads = AtomicInteger(0)
+    private val benchEvents = AtomicInteger(0)
+    private val benchSeen = AtomicInteger(0)
+    private val benchEpcs = HashSet<String>()
 
     // ── JS → native ───────────────────────────────────────────────────────
     /** WMS calls this first. Reply with the reader id, or zero devices. */
@@ -109,6 +117,22 @@ class RfidBridge(private val context: Context, private val web: WebView) {
     /** Same chirp for a barcode wedge and an RFID batch. Dropped, never queued, so it cannot slow the radio. */
     @JavascriptInterface
     fun beep() = chirp()
+
+    /** Pattern from the page, "on,off,on,…" in ms. The WebView's own navigator.vibrate is weak or missing on some builds. */
+    @JavascriptInterface
+    fun vibrate(pattern: String) {
+        try {
+            val ms = pattern.split(',').mapNotNull { it.trim().toLongOrNull() }.map { it.coerceIn(0L, 1000L) }
+            if (ms.isEmpty() || ms.size > 12) return
+            @Suppress("DEPRECATION")
+            val v = context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator ?: return
+            if (!v.hasVibrator()) return
+            // Pages give on,off,on…; the system wants a leading delay.
+            val wave = longArrayOf(0L) + ms.toLongArray()
+            if (android.os.Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(wave, -1))
+            else @Suppress("DEPRECATION") v.vibrate(wave, -1)
+        } catch (e: Exception) { Log.w(TAG, "vibrate", e) }
+    }
 
     /** The side trigger is shared. RFID screens take it; every other screen gives it back to the barcode imager. */
     @JavascriptInterface
@@ -271,7 +295,8 @@ class RfidBridge(private val context: Context, private val web: WebView) {
 
                 if (rd.isConnected) {
                     configureReader(rd)
-                    status("connected", "SDK: ${rd.getHostName()}")
+                    status("connected", "SDK: ${rd.getHostName()} · ${android.os.Build.MODEL}")
+                    logCapabilities(rd)
                 } else {
                     status("error", "เชื่อมต่อไม่สำเร็จ")
                 }
@@ -346,6 +371,20 @@ class RfidBridge(private val context: Context, private val web: WebView) {
                 chirpBusy.set(false)
             }
         }
+    }
+
+    /** One log line per connect: what this model reports, so a new device can be judged from `adb logcat -s RfidHtml` without guessing from its name. */
+    private fun logCapabilities(rd: RFIDReader) {
+        try {
+            val caps = rd.ReaderCapabilities
+            val levels = caps.getTransmitPowerLevelValues()
+            val modes = caps.RFModes
+            var n = 0
+            for (t in 0 until modes.Length()) n += modes.getRFModeTableInfo(t)?.length() ?: 0
+            Log.i(TAG, "capabilities model=${android.os.Build.MODEL} android=${android.os.Build.VERSION.RELEASE} " +
+                "reader=${rd.getHostName()} fw=${caps.getFirwareVersion()} powerLevels=${levels.size} " +
+                "maxPower=${levels.maxOrNull()} rfModes=$n antennas=${caps.getNumAntennaSupported()}")
+        } catch (e: Exception) { Log.w(TAG, "capabilities", e) }
     }
 
     /** Highest backscatter rate in the reader's own table. Mode 23 is the measured maximum on the MC3390R that still sees the tags; a higher rate on this firmware drops them. */
@@ -450,6 +489,191 @@ class RfidBridge(private val context: Context, private val web: WebView) {
         }
     }
 
+    /** Region, current link, and every RF mode the firmware actually exposes. */
+    @JavascriptInterface
+    fun dumpRadio() = exec.execute {
+        val rd = reader
+        if (rd == null || !rd.isConnected) {
+            eval("window.__radioDump&&__radioDump({error:'not connected'})")
+            return@execute
+        }
+        try {
+            val reg = rd.Config.regulatoryConfig
+            val ant = rd.Config.Antennas.getAntennaRfConfig(1)
+            val sing = rd.Config.Antennas.getSingulationControl(1)
+            val modes = StringBuilder("[")
+            val tables = rd.ReaderCapabilities.RFModes
+            var first = true
+            for (t in 0 until tables.Length()) {
+                val table = tables.getRFModeTableInfo(t) ?: continue
+                for (i in 0 until table.length()) {
+                    val e = table.getRFModeTableEntryInfo(i) ?: continue
+                    if (!first) modes.append(',')
+                    first = false
+                    modes.append("{\"id\":").append(e.modeIdentifer)
+                        .append(",\"bdr\":").append(e.bdrValue)
+                        .append(",\"tari\":[").append(e.minTariValue).append(',').append(e.maxTariValue).append(',').append(e.stepTariValue).append("]")
+                        .append(",\"mod\":").append(quote(e.modulation?.toString() ?: ""))
+                        .append(",\"pie\":").append(e.pieValue)
+                        .append(",\"dr\":").append(quote(e.divideRatio?.toString() ?: ""))
+                        .append('}')
+                }
+            }
+            modes.append(']')
+            val env = try { ant.environment_mode?.toString() ?: "" } catch (_: Exception) { "" }
+            val dutyVals = try {
+                rd.ReaderCapabilities.dutyCycleValues?.joinToString(prefix = "[", postfix = "]") ?: "[]"
+            } catch (_: Exception) { "[]" }
+            val dutyIdx = try { rd.Config.dutyCycleIndex.toInt() } catch (_: Exception) { -1 }
+            val userDuty = try { rd.Config.userDutyCycle?.toString() ?: "" } catch (_: Exception) { "" }
+            val batch = try { rd.Config.batchModeConfig?.toString() ?: "" } catch (_: Exception) { "" }
+            val dpo = try { rd.Config.getDPOState()?.toString() ?: "" } catch (_: Exception) { "" }
+            val hopCap = try { rd.ReaderCapabilities.isHoppingEnabled } catch (_: Exception) { false }
+            val storage = try { rd.Config.tagStorageSettings } catch (_: Exception) { null }
+            val maxTags = storage?.maxTagCount ?: -1
+            val transit = try { sing.tagTransitTime.toInt() } catch (_: Exception) { -1 }
+            eval(
+                "window.__radioDump&&__radioDump({" +
+                    "region:${quote(reg.region ?: "")},standard:${quote(reg.standardName ?: "")}," +
+                    "hop:${reg.isHoppingon},hopCap:$hopCap,lbt:${reg.isLBTConfigurable}," +
+                    "mode:${ant.getrfModeTableIndex()},tari:${ant.tari},env:${quote(env)}," +
+                    "pop:${sing.tagPopulation},session:${quote(sing.session?.toString() ?: "")}," +
+                    "dutyIdx:$dutyIdx,userDuty:${quote(userDuty)},dutyVals:$dutyVals," +
+                    "batch:${quote(batch)},dpo:${quote(dpo)},maxTags:$maxTags,transit:$transit," +
+                    "modes:$modes})"
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "dumpRadio${why(e)}", e)
+            eval("window.__radioDump&&__radioDump({error:${quote((e.message ?: "dump") + why(e))}})")
+        }
+    }
+
+    /**
+     * One timed inventory on a chosen link. Counts on the SDK callback thread
+     * and does not touch the page, so the WebView cannot pace the result.
+     * mode -1 keeps the mode already on the reader.
+     */
+    @JavascriptInterface
+    fun bench(mode: Int, pop: Int, tari: Int, env: String, ms: Int) = exec.execute {
+        val rd = reader
+        if (rd == null || !rd.isConnected) {
+            eval("window.__radioBench&&__radioBench({error:'not connected'})")
+            return@execute
+        }
+        val window = ms.coerceIn(400, 8000)
+        stopReader()
+        try { Thread.sleep(60) } catch (_: InterruptedException) {}
+        val note = applyLink(rd, mode, pop, tari, env)
+        val applied = try { rd.Config.Antennas.getAntennaRfConfig(1).getrfModeTableIndex() } catch (_: Exception) { -1L }
+        benchReads.set(0)
+        benchEvents.set(0)
+        benchSeen.set(0)
+        synchronized(benchEpcs) { benchEpcs.clear() }
+        benchOn.set(true)
+        val t0 = SystemClock.elapsedRealtime()
+        try {
+            rd.Actions.Inventory.perform()
+            running = true
+        } catch (e: Exception) {
+            benchOn.set(false)
+            running = false
+            Log.w(TAG, "bench start${why(e)}", e)
+            eval("window.__radioBench&&__radioBench({error:${quote("start" + why(e))},note:${quote(note)},applied:$applied})")
+            return@execute
+        }
+        try { Thread.sleep(window.toLong()) } catch (_: InterruptedException) {}
+        val elapsed = SystemClock.elapsedRealtime() - t0
+        stopReader()
+        try { Thread.sleep(30) } catch (_: InterruptedException) {}
+        benchOn.set(false)
+        val reads = benchReads.get()
+        val seen = benchSeen.get()
+        val events = benchEvents.get()
+        val unique = synchronized(benchEpcs) { benchEpcs.size }
+        val perSec = if (elapsed > 0) reads * 1000.0 / elapsed else 0.0
+        val seenSec = if (elapsed > 0) seen * 1000.0 / elapsed else 0.0
+        eval(
+            "window.__radioBench&&__radioBench({" +
+                "mode:$mode,applied:$applied,pop:$pop,tari:$tari,env:${quote(env)}," +
+                "ms:$elapsed,reads:$reads,seen:$seen,events:$events,unique:$unique," +
+                "perSec:${"%.1f".format(perSec)},seenSec:${"%.1f".format(seenSec)}," +
+                "note:${quote(note)}})"
+        )
+    }
+
+    private fun applyLink(rd: RFIDReader, mode: Int, pop: Int, tari: Int, envName: String): String {
+        val notes = StringBuilder()
+        val flags = envName.split('|').map { it.trim() }.filter { it.isNotEmpty() }
+        try {
+            val ant = rd.Config.Antennas.getAntennaRfConfig(1)
+            if (mode >= 0) ant.setrfModeTableIndex(mode.toLong())
+            ant.setTari(tari.toLong())
+            val env = when (flags.firstOrNull { it in setOf("DEMO", "LOW", "HIGH", "VHIGH", "AUTO") }) {
+                "DEMO" -> ENVIRONMENT_MODE.DEMO
+                "LOW" -> ENVIRONMENT_MODE.LOW_INTERFERENCE
+                "HIGH" -> ENVIRONMENT_MODE.HIGH_INTERFERENCE
+                "VHIGH" -> ENVIRONMENT_MODE.VERY_HIGH_INTERFERENCE
+                "AUTO" -> ENVIRONMENT_MODE.AUTO_DETECT
+                else -> null
+            }
+            if (env != null) {
+                try { ant.setEnvironment_mode(env) }
+                catch (e: Exception) { notes.append(" env").append(why(e)) }
+            }
+            rd.Config.Antennas.setAntennaRfConfig(1, ant)
+        } catch (e: Exception) {
+            notes.append(" rf").append(why(e))
+        }
+        for (flag in flags) {
+            try {
+                when (flag) {
+                    "DUTY_MAX" -> rd.Config.setUserDutyCycle(ENUM_DUTY_CYCLE.MAX)
+                    "DUTY_MIN" -> rd.Config.setUserDutyCycle(ENUM_DUTY_CYCLE.MIN)
+                    "DUTY_MED" -> rd.Config.setUserDutyCycle(ENUM_DUTY_CYCLE.MEDIUM)
+                    "BATCH_OFF" -> rd.Config.setBatchMode(BATCH_MODE.DISABLE)
+                    "DPO_OFF" -> rd.Config.setDPOState(DYNAMIC_POWER_OPTIMIZATION.DISABLE)
+                    "HOP0" -> {
+                        val c = rd.Config.regulatoryConfig
+                        c.setIsHoppingOn(false)
+                        rd.Config.setRegulatoryConfig(c)
+                    }
+                    "HOP1" -> {
+                        val c = rd.Config.regulatoryConfig
+                        c.setIsHoppingOn(true)
+                        rd.Config.setRegulatoryConfig(c)
+                    }
+                    else -> when {
+                        flag.startsWith("DIDX=") -> rd.Config.setDutyCycleIndex(flag.substring(5).toShort())
+                        flag.startsWith("MAX=") -> {
+                            val storage = rd.Config.tagStorageSettings
+                            storage.setMaxTagCount(flag.substring(4).toInt())
+                            storage.setTagFields(arrayOf(TAG_FIELD.PEAK_RSSI))
+                            rd.Config.setTagStorageSettings(storage)
+                        }
+                        flag.startsWith("TR=") -> {
+                            val s = rd.Config.Antennas.getSingulationControl(1)
+                            s.setTagTransitTime(flag.substring(3).toShort())
+                            rd.Config.Antennas.setSingulationControl(1, s)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                notes.append(' ').append(flag).append(why(e))
+            }
+        }
+        try {
+            val s = rd.Config.Antennas.getSingulationControl(1)
+            s.setSession(SESSION.SESSION_S0)
+            s.Action.setInventoryState(INVENTORY_STATE.INVENTORY_STATE_AB_FLIP)
+            s.Action.setSLFlag(SL_FLAG.SL_ALL)
+            if (pop > 0) s.setTagPopulation(pop.toShort())
+            rd.Config.Antennas.setSingulationControl(1, s)
+        } catch (e: Exception) {
+            notes.append(" sing").append(why(e))
+        }
+        return notes.toString()
+    }
+
     fun dispose() {
         try {
             reader?.let { rd ->
@@ -471,6 +695,19 @@ class RfidBridge(private val context: Context, private val web: WebView) {
             val rd = reader ?: return
             val tags = rd.Actions.getReadTags(1000) ?: return
             if (tags.isEmpty()) return
+            if (benchOn.get()) {
+                benchEvents.incrementAndGet()
+                benchReads.addAndGet(tags.size)
+                var seen = 0
+                for (t in tags) {
+                    val c = try { t.tagSeenCount.toInt() } catch (_: Exception) { 0 }
+                    seen += if (c > 0) c else 1
+                    val id = t.tagID
+                    if (!id.isNullOrEmpty()) synchronized(benchEpcs) { if (benchEpcs.size < 80) benchEpcs.add(id) }
+                }
+                benchSeen.addAndGet(seen)
+                return
+            }
             chirp()
             val sb = StringBuilder("[")
             val eb = StringBuilder("{\"TagData\":[")

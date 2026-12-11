@@ -64,6 +64,13 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // แอปเป็นโหมดสว่าง: แถบสถานะ (บน) และแถบปุ่มระบบ (ล่าง) เป็นสีขาว ไอคอนสีเข้ม
+        window.statusBarColor = Color.WHITE
+        window.navigationBarColor = Color.WHITE
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+
         web = WebView(this)
         setup = buildSetup()
         val root = FrameLayout(this)
@@ -260,6 +267,9 @@ class MainActivity : AppCompatActivity() {
         })
         setupInput = EditText(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            setTextColor(INK)
+            setHintTextColor(MUTED)
+            hint = "http://192.168.1.2:8790/"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_GO
             isSingleLine = true
