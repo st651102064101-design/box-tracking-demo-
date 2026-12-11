@@ -118,6 +118,12 @@ class RfidBridge(private val context: Context, private val web: WebView) {
     @JavascriptInterface
     fun beep() = chirp()
 
+    /** False on guns with no motor (MC3390R); the page then leans on louder tones and longer flashes. */
+    @JavascriptInterface
+    fun hasVibrator(): Boolean = try {
+        (context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator)?.hasVibrator() == true
+    } catch (e: Exception) { false }
+
     /** Pattern from the page, "on,off,on,…" in ms. The WebView's own navigator.vibrate is weak or missing on some builds. */
     @JavascriptInterface
     fun vibrate(pattern: String) {
