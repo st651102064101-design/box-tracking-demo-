@@ -5,7 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.MediaStore
+import androidx.core.content.FileProvider
+import java.io.File
 import android.os.Bundle
 import android.text.InputType
 import android.util.Log
@@ -20,6 +24,7 @@ import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.ValueCallback
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -61,6 +66,26 @@ class MainActivity : AppCompatActivity() {
     private var pageShown = false
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    private var chooserCb: ValueCallback<Array<Uri>>? = null
+    private var camUri: Uri? = null
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != REQ_FILE) { super.onActivityResult(requestCode, resultCode, data); return }
+        val cb = chooserCb; chooserCb = null
+        var out: Array<Uri>? = null
+        if (resultCode == RESULT_OK) {
+            val clip = data?.clipData
+            out = when {
+                clip != null && clip.itemCount > 0 -> Array(clip.itemCount) { clip.getItemAt(it).uri }
+                data?.data != null -> arrayOf(data.data!!)
+                camUri != null -> arrayOf(camUri!!)
+                else -> null
+            }
+        }
+        cb?.onReceiveValue(out)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -92,6 +117,34 @@ class MainActivity : AppCompatActivity() {
             override fun onConsoleMessage(msg: ConsoleMessage): Boolean {
                 Log.d(TAG, "${msg.messageLevel()} ${msg.message()} @${msg.lineNumber()}")
                 return true
+            }
+
+            /** <input type=file>: camera when the page asks for capture (and the gun has one), else the file picker. */
+            override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                chooserCb?.onReceiveValue(null)
+                chooserCb = cb
+                camUri = null
+                var cam: Intent? = null
+                if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+                    try {
+                        val dir = File(cacheDir, "snap").apply { mkdirs() }
+                        val f = File.createTempFile("snap_", ".jpg", dir)
+                        val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
+                        val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        if (i.resolveActivity(packageManager) != null) { cam = i; camUri = uri }
+                    } catch (e: Exception) { Log.w(TAG, "camera intent: $e") }
+                }
+                val intent = if (params.isCaptureEnabled && cam != null) cam else {
+                    val types = params.acceptTypes.filter { it.isNotBlank() }
+                    val pick = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType(if (types.size == 1) types[0] else "*/*")
+                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                    if (types.size > 1) pick.putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+                    Intent.createChooser(pick, null).also { if (cam != null) it.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cam)) }
+                }
+                return try { startActivityForResult(intent, REQ_FILE); true } catch (e: Exception) {
+                    Log.w(TAG, "file chooser: $e"); chooserCb = null; cb.onReceiveValue(null); false }
             }
         }
         web.webViewClient = object : WebViewClient() {
@@ -350,6 +403,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "WmsWeb"
+        private const val REQ_FILE = 7711
         private const val PREFS = "wms_host"
         private const val KEY_URL = "server_url"
         private const val DEMO_URL = "https://st651102064101-design.github.io/wms-lite/"
