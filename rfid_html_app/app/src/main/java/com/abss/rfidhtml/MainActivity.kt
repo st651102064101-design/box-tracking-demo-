@@ -240,8 +240,11 @@ class MainActivity : AppCompatActivity() {
     private fun savedUrl(): String? = prefs().getString(KEY_URL, null)?.takeIf { isHttp(it) }
     private fun saveUrl(url: String) {
         if (url == savedUrl()) return
-        prefs().edit().putString(KEY_URL, url).apply()
-        Log.i(TAG, "server address saved: $url")
+        if (url == DEMO_URL) { Log.i(TAG, "demo opened, server address NOT changed (kept ${savedUrl()})"); return }
+        val old = savedUrl()
+        val at = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())
+        prefs().edit().putString(KEY_URL, url).putString(KEY_URL_PREV, old).putString(KEY_URL_AT, at).apply()
+        Log.i(TAG, "server address saved: $url (was $old) at $at")
     }
 
     /** Ask the server's /api/health first, so a wrong address says so plainly. */
@@ -362,7 +365,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSetup(message: String) {
-        setupMsg.text = message
+        val at = prefs().getString(KEY_URL_AT, null)
+        val prev = prefs().getString(KEY_URL_PREV, null)
+        setupMsg.text = if (at != null) "$message\n\nตั้งที่อยู่นี้ไว้เมื่อ $at" + (if (prev != null) " (ก่อนหน้า: $prev)" else "") else message
         val current = pending ?: savedUrl()
         if (current != null) {
             setupInput.setText(current)
@@ -406,6 +411,8 @@ class MainActivity : AppCompatActivity() {
         private const val REQ_FILE = 7711
         private const val PREFS = "wms_host"
         private const val KEY_URL = "server_url"
+        private const val KEY_URL_PREV = "server_url_prev"
+        private const val KEY_URL_AT = "server_url_at"
         private const val DEMO_URL = "https://st651102064101-design.github.io/wms-lite/"
         private const val BLANK = "http://:8790/"
         private const val CHECK = "ตรวจว่าปืนต่อ Wi-Fi วงเดียวกับเซิร์ฟเวอร์ และเปิดเซิร์ฟเวอร์อยู่"
