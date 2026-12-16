@@ -315,7 +315,6 @@ class MainActivity : AppCompatActivity() {
             setTextColor(INK)
             setPadding(0, dp(12), 0, dp(16))
         }
-        col.addView(setupMsg)
         col.addView(TextView(this).apply {
             text = "ที่อยู่เซิร์ฟเวอร์ (ไอพี:พอร์ต)"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
@@ -342,6 +341,7 @@ class MainActivity : AppCompatActivity() {
         col.addView(setupTry, buttonLp(dp(16)))
         setupBack = bigButton("กลับไปหน้าเดิม", GREY, INK) { hideSetup() }
         col.addView(setupBack, buttonLp(dp(12)))
+        col.addView(setupMsg) // under the buttons, so they stay on screen on small guns
         col.addView(bigButton("ใช้ตัวลอง (GitHub Pages ต้องมีอินเทอร์เน็ต)", GREY, INK) {
             hideKeyboard()
             setupMsg.text = "กำลังเปิดตัวลอง…"
