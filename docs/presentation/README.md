@@ -42,6 +42,19 @@ node scripts/demo-cycle-3boxes.mjs
 
 ช่วงห่างปรับได้: `INTERVAL=5000 node scripts/demo-cycle-3boxes.mjs`
 
+## GIF: Zebra Robot ผ่าน RFID Gate
+
+หุ่น Zebra ยกพาเลท + กล่อง 3 ใบ ขับผ่านเสาคู่ FX9600:
+
+| ไฟล์ | เนื้อหา |
+|---|---|
+| `demo-zebra-robot-rfid-inbound.gif` / `.mp4` | ยกพาเลท → ขับเข้า Dual Antenna Gate → scan rings |
+
+สร้างใหม่:
+```bash
+node scripts/record-zebra-robot-rfid-gif.mjs
+```
+
 ## วิดีโอตัวอย่างใน repo (ถ้าต้องการใช้สำเร็จรูป)
 
 | ไฟล์ | เนื้อหา |
