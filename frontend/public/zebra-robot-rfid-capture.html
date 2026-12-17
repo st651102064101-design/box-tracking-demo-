@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Zebra Robot · RFID Gate</title>
+  <style>
+    html,body{margin:0;height:100%;background:#071018;overflow:hidden}
+    canvas{display:block;width:100%;height:100%}
+    #badge{
+      position:fixed;left:16px;bottom:14px;z-index:2;pointer-events:none;
+      font:600 13px/1.4 "Segoe UI",system-ui,sans-serif;color:#eaf2ff;
+      background:rgba(6,12,22,.78);border:1px solid rgba(80,170,255,.4);
+      border-radius:10px;padding:10px 12px;backdrop-filter:blur(8px);
+    }
+    #badge b{color:#6ec1ff}
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"/vendor/three/build/three.module.js"}}
+  </script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="badge"><b>ZEBRA</b> RFID Gate · Dual Antenna<br>Robot inbound · pallet + 3 boxes</div>
+<script type="module">
+import * as THREE from 'three';
+
+const OUTBOUND = new URLSearchParams(location.search).get('dir') === 'out';
+const badge = document.getElementById('badge');
+badge.innerHTML = OUTBOUND
+  ? '<b>ZEBRA</b> RFID Gate · Dual Antenna<br>Robot outbound · pallet + 3 boxes'
+  : '<b>ZEBRA</b> RFID Gate · Dual Antenna<br>Robot inbound · pallet + 3 boxes';
+
+const W = 1280, H = 720;
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({
+  canvas, antialias: true, preserveDrawingBuffer: true, alpha: false, powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(1);
+renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.setClearColor(0x0b1522, 1);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x0b1522, 18, 48);
+const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 80);
+if (OUTBOUND) {
+  // Outside looking in — robot exits toward camera through dual posts
+  camera.position.set(6.8, 3.4, -9.0);
+  camera.lookAt(0, 1.1, 1.2);
+} else {
+  camera.position.set(6.8, 3.4, 9.2);
+  camera.lookAt(0, 1.1, -1.5);
+}
+
+// Lights
+scene.add(new THREE.AmbientLight(0x8aa4c0, 0.55));
+const key = new THREE.DirectionalLight(0xffffff, 1.35);
+key.position.set(6, 10, 4);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.near = 1;
+key.shadow.camera.far = 40;
+key.shadow.camera.left = -12;
+key.shadow.camera.right = 12;
+key.shadow.camera.top = 12;
+key.shadow.camera.bottom = -12;
+scene.add(key);
+const fill = new THREE.DirectionalLight(0x6ec1ff, 0.35);
+fill.position.set(-5, 4, -3);
+scene.add(fill);
+
+const mat = {
+  floor: new THREE.MeshStandardMaterial({ color: 0x1a2433, roughness: 0.92, metalness: 0.05 }),
+  lane: new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.7 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0x2c3440, metalness: 0.65, roughness: 0.35 }),
+  panel: new THREE.MeshStandardMaterial({ color: 0x10161f, metalness: 0.25, roughness: 0.5 }),
+  blue: new THREE.MeshStandardMaterial({ color: 0x0a84ff, metalness: 0.35, roughness: 0.35, emissive: 0x053a7a, emissiveIntensity: 0.7 }),
+  yellow: new THREE.MeshStandardMaterial({ color: 0xf5c518, roughness: 0.55, metalness: 0.15 }),
+  body: new THREE.MeshStandardMaterial({ color: 0xffc107, roughness: 0.45, metalness: 0.2 }),
+  black: new THREE.MeshStandardMaterial({ color: 0x15191f, roughness: 0.7, metalness: 0.3 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0xb08958, roughness: 0.9 }),
+  crateA: new THREE.MeshStandardMaterial({ color: 0x2f6fed, roughness: 0.55 }),
+  crateB: new THREE.MeshStandardMaterial({ color: 0x1f9d6a, roughness: 0.55 }),
+  crateC: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 }),
+  wall: new THREE.MeshStandardMaterial({ color: 0x243041, roughness: 0.9 }),
+};
+
+function box(w, h, d, material, x, y, z, parent = scene, cast = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z);
+  m.castShadow = cast;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+// Floor + lane
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat.floor);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+box(1.6, 0.02, 28, mat.lane, 0, 0.01, -2, scene, false);
+box(22, 4, 0.3, mat.wall, 0, 2, -14, scene, false);
+
+// Dual Zebra RFID posts
+function makePost(side) {
+  const g = new THREE.Group();
+  box(0.28, 2.7, 0.28, mat.steel, 0, 1.35, 0, g);
+  box(0.5, 0.12, 0.5, mat.steel, 0, 0.06, 0, g);
+  box(0.3, 0.4, 0.3, mat.yellow, 0, 0.4, 0, g);
+  box(0.1, 1.15, 0.62, mat.panel, side * -0.2, 1.65, 0, g);
+  box(0.05, 0.8, 0.42, mat.blue, side * -0.26, 1.65, 0, g);
+  box(0.34, 0.1, 0.34, mat.steel, 0, 2.75, 0, g);
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 96;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, 256, 96);
+  ctx.fillStyle = '#6ec1ff'; ctx.font = 'bold 34px sans-serif'; ctx.fillText('ZEBRA', 24, 40);
+  ctx.fillStyle = '#d7e6ff'; ctx.font = '600 20px sans-serif'; ctx.fillText('FX9600 · RFID', 24, 72);
+  const tex = new THREE.CanvasTexture(c);
+  const label = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.85, 0.32),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
+  );
+  label.position.set(side * -0.36, 2.35, 0);
+  label.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+  g.add(label);
+  g.position.set(side * 2.15, 0, 0);
+  scene.add(g);
+  return g;
+}
+makePost(-1);
+makePost(1);
+
+// Scan rings (appear when passing gate)
+const rings = [];
+for (let i = 0; i < 4; i++) {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.35 + i * 0.22, 0.42 + i * 0.22, 48),
+    new THREE.MeshBasicMaterial({ color: 0x6ec1ff, transparent: true, opacity: 0, side: THREE.DoubleSide }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(0, 1.15, 0);
+  scene.add(ring);
+  rings.push(ring);
+}
+
+// Robot (compact AGV / Zebra-style AMR with forks)
+const robot = new THREE.Group();
+robot.name = 'zebra-robot';
+box(1.35, 0.45, 1.9, mat.body, 0, 0.45, 0, robot); // body
+box(1.15, 0.35, 0.7, mat.black, 0, 0.85, -0.45, robot); // cabin/sensor
+box(0.55, 0.12, 0.55, mat.blue, 0, 1.08, -0.45, robot); // Zebra sensor top
+box(0.12, 0.55, 1.2, mat.steel, -0.35, 0.35, 1.15, robot); // fork L
+box(0.12, 0.55, 1.2, mat.steel, 0.35, 0.35, 1.15, robot); // fork R
+box(1.05, 0.1, 0.18, mat.steel, 0, 0.55, 0.55, robot); // fork back
+// wheels
+[-0.55, 0.55].forEach((x) => {
+  [-0.55, 0.55].forEach((z) => {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.14, 16), mat.black);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(x, 0.18, z);
+    robot.add(w);
+  });
+});
+// Zebra mark on side
+const zebraMark = document.createElement('canvas');
+zebraMark.width = 128; zebraMark.height = 48;
+{
+  const ctx = zebraMark.getContext('2d');
+  ctx.fillStyle = '#111'; ctx.fillRect(0, 0, 128, 48);
+  ctx.fillStyle = '#6ec1ff'; ctx.font = 'bold 22px sans-serif'; ctx.fillText('ZEBRA', 14, 32);
+}
+const zm = new THREE.CanvasTexture(zebraMark);
+[-1, 1].forEach((side) => {
+  const p = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.55, 0.2),
+    new THREE.MeshBasicMaterial({ map: zm, transparent: true }),
+  );
+  p.position.set(side * 0.69, 0.55, 0.1);
+  p.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+  robot.add(p);
+});
+scene.add(robot);
+
+// Pallet + 3 boxes on forks
+const cargo = new THREE.Group();
+box(1.15, 0.14, 1.15, mat.wood, 0, 0.07, 0, cargo);
+[[-0.3, mat.crateA], [0.3, mat.crateB], [0.0, mat.crateC]].forEach(([x, m], i) => {
+  const z = i === 2 ? 0.28 : -0.18;
+  box(0.5, 0.45, 0.5, m, x, 0.14 + 0.225, z, cargo);
+});
+robot.add(cargo);
+cargo.position.set(0, 0.42, 1.2);
+
+// Animation timeline (seconds)
+// inbound: outside → lift → through gate → into warehouse
+// outbound: inside → lift → through gate → exit warehouse
+const DURATION = 7.2;
+robot.rotation.y = OUTBOUND ? Math.PI : 0;
+
+function easeInOut(t) {
+  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+}
+
+function poseAt(t) {
+  const liftT = Math.min(1, Math.max(0, t / 1.15));
+  const lift = 0.42 + easeInOut(liftT) * 0.38;
+
+  let z;
+  if (OUTBOUND) {
+    if (t < 1.2) z = 6.5;
+    else if (t < 5.4) {
+      const u = easeInOut((t - 1.2) / 4.2);
+      z = 6.5 - u * 10.5; // 6.5 → -4 through gate at 0
+    } else {
+      const u = Math.min(1, (t - 5.4) / 1.8);
+      z = -4 - easeInOut(u) * 3.2;
+    }
+  } else if (t < 1.2) {
+    z = -7.2;
+  } else if (t < 5.4) {
+    const u = easeInOut((t - 1.2) / 4.2);
+    z = -7.2 + u * 10.5; // -7.2 → 3.3 through gate at 0
+  } else {
+    const u = Math.min(1, (t - 5.4) / 1.8);
+    z = 3.3 + easeInOut(u) * 3.2;
+  }
+
+  // Scan intensity near gate (z≈0)
+  const dist = Math.abs(z);
+  const scan = Math.max(0, 1 - dist / 1.35);
+
+  return { lift, z, scan };
+}
+
+function draw(t) {
+  const { lift, z, scan } = poseAt(t);
+  cargo.position.y = lift;
+  robot.position.set(0, 0, z);
+  const forkOffset = OUTBOUND ? -1.15 : 1.15;
+  rings.forEach((ring, i) => {
+    const pulse = scan * (0.85 - i * 0.12);
+    ring.material.opacity = pulse;
+    ring.scale.setScalar(1 + scan * (0.35 + i * 0.18) + (t % 1) * 0.05 * scan);
+    ring.position.z = z + forkOffset;
+    ring.position.y = 0.9 + lift * 0.15;
+  });
+  renderer.render(scene, camera);
+}
+
+// Capture API
+let time = 0;
+window.captureReady = false;
+window.captureError = null;
+window.getCaptureMeta = () => ({ time, z: robot.position.z, lift: cargo.position.y });
+window.advanceCapture = (dt = 1 / 12) => {
+  time = Math.min(DURATION, time + dt);
+  draw(time);
+  return window.getCaptureMeta();
+};
+
+// Warm GPU then ready
+draw(0);
+requestAnimationFrame(() => {
+  draw(0);
+  window.captureReady = true;
+});
+</script>
+</body>
+</html>
