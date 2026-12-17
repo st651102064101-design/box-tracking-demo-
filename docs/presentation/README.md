@@ -18,11 +18,23 @@
 | 04 | Inbound | Animation sequence รับเข้า + **ช่องว่าง** วาง screenshot/video รายงาน |
 | 05 | Reports | Dashboard overview + **ช่องว่าง** วาง screenshot/video ระบบจริง |
 
-## วิธีใส่ภาพ/วิดีโอระบบจริง
+## วิดีโอ/GIF จากระบบจริง (บันทึกจอ)
+
+อยู่ใน `media/`:
+
+| ไฟล์ | หน้าจอ |
+|---|---|
+| `demo-master-data.mp4` / `.gif` | ตั้งค่าข้อมูลหลัก (ลงทะเบียนกล่อง / ประเภท / คลัง / ลูกค้า) |
+| `demo-outbound.mp4` / `.gif` | ประตูขาออก (จ่ายออก) |
+| `demo-inbound.mp4` / `.gif` | ประตูขาเข้า (รับเข้า) |
+| `demo-reports.mp4` / `.gif` | ภาพรวม — เข้า/ออก 7 วัน + สถานะกล่อง |
+| `demo-box-tracking-walkthrough.mp4` | รวมทั้ง 4 คลิป |
+
+## วิธีใส่ภาพ/วิดีโอระบบจริงในสไลด์
 
 1. เปิด `.pptx` ใน PowerPoint หรือ Canva
 2. สไลด์ 03–05 มีกรอบข้อความ `… WEB REPORT` / `BOX TRACKING DASHBOARD`
-3. ลบข้อความ placeholder แล้วแทรก Screenshot หรือ Video จาก Web Box Tracking ของคุณ
+3. ลบข้อความ placeholder แล้วแทรกวิดีโอจาก `media/` ด้านบน (หรือ screenshot ของคุณเอง)
 
 ## สร้างไฟล์ใหม่
 
