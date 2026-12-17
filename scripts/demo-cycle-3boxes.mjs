@@ -2,20 +2,17 @@
 /**
  * Mock cycle for self-recording on คลังกล่อง
  *
- * Every 5s flips the same 3 boxes:
- *   OUT  → status ออกไปแล้ว / ส่งลูกค้า, location = ลูกค้า (บจก. เอเชีย ฟู้ดส์)
- *   IN   → status พร้อมส่งออก (พร้อมใช้งาน), location = จุดพัก (STG)
+ * Every 5s flips the same 3 boxes via PUT /api/state (so timestamps are controllable):
+ *   OUT → สถานะ ออกไปแล้ว · ตำแหน่งลูกค้า · วันที่ส่ง (วันเก่า) · วันที่ต้องคืน แสดง
+ *   IN  → สถานะ พร้อมส่งออก · จุดพัก · วันที่รับ (คนละวันจากวันส่ง)
  *
- * How to record yourself:
- *   1. Start API + web, then: node scripts/demo-cycle-3boxes.mjs
- *   2. Login → คลังกล่อง → filter「ทั้งหมด」
- *   3. Search chips: CRT-01, TOTE-01, PLT-01
- *   4. Watch status + location flip every 5 seconds
+ * How to record:
+ *   1. API + frontend running, then: node scripts/demo-cycle-3boxes.mjs
+ *   2. คลังกล่อง → รายใบ → ทั้งหมด
+ *   3. Search chips: CRT-01, TOTE-01, CRT-02  (ต้องครบ 3 ชิป · ไม่ใช้พาเลท)
+ *   4. Watch 3 rows flip every 5s
  *
- * Env:
- *   API_URL   default http://127.0.0.1:4000
- *   INTERVAL  default 5000 (ms)
- *   USER/PASS default admin / admin123
+ * Env: API_URL, INTERVAL (ms), DEMO_USER, DEMO_PASS
  */
 import { setTimeout as sleep } from 'timers/promises';
 
@@ -24,19 +21,39 @@ const INTERVAL = Number(process.env.INTERVAL || 5000);
 const USER = process.env.DEMO_USER || 'admin';
 const PASS = process.env.DEMO_PASS || 'admin123';
 
-/** Fixed demo set — keep these three on screen while recording */
-const TAGS = ['CRT-01', 'TOTE-01', 'PLT-01'];
+/** Non-pallet only: ลังพลาสติก + กล่องโทเทอ (ไม่ใช้ BT-PLT / พาเลทบ็อกซ์) */
+const TAGS = ['CRT-01', 'TOTE-01', 'CRT-02'];
 const CUSTOMER = 'CUST-01';
 const GATE_OUT = 1;
 const GATE_IN = 6;
+const WH = 'WH-2';
+const RETURN_DAYS = 15;
 
-/** จุดพัก after inbound — shows as เขต จุดพัก · แร็ค STG-01 under warehouse */
 const STAGING_LOC = {
+  wh: WH,
   zone: 'จุดพัก',
   rack: 'STG-01',
   shelf: '',
   slot: '',
+  gate: null,
 };
+
+function pad(n, w = 2) {
+  return String(n).padStart(w, '0');
+}
+
+/** Local-wall clock ISO for N days ago at HH:MM (Bangkok-looking wall time stored as local Date). */
+function atDaysAgo(daysAgo, hour, minute, second = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  d.setHours(hour, minute, second, 0);
+  return d.toISOString();
+}
+
+function ddmmyyyy(iso) {
+  const d = new Date(iso);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
 
 async function login() {
   const res = await fetch(`${API}/api/auth/login`, {
@@ -50,100 +67,170 @@ async function login() {
   return j.token;
 }
 
-async function gate(tok, path, body) {
-  const res = await fetch(`${API}/api/gate/${path}`, {
-    method: 'POST',
+async function getState(tok) {
+  const res = await fetch(`${API}/api/state`, {
+    headers: { Authorization: `Bearer ${tok}` },
+  });
+  if (!res.ok) throw new Error(`GET state ${res.status}`);
+  return res.json();
+}
+
+async function putState(tok, state) {
+  const res = await fetch(`${API}/api/state`, {
+    method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${tok}`,
     },
-    body: JSON.stringify(body),
+    body: JSON.stringify(state),
   });
   const text = await res.text();
-  let j;
-  try { j = JSON.parse(text); } catch { j = { raw: text }; }
-  if (!res.ok) throw new Error(`gate/${path} ${res.status} ${text.slice(0, 200)}`);
-  return j;
+  if (!res.ok) throw new Error(`PUT state ${res.status} ${text.slice(0, 240)}`);
+  try { return JSON.parse(text); } catch { return { ok: true }; }
 }
 
-async function ensureStartOut(tok) {
-  // Make sure we begin in OUT so the first visible beat is「ส่งออก」then flip to จุดพัก
-  try {
-    await gate(tok, 'out', {
-      tags: TAGS,
-      customer: CUSTOMER,
-      gate: GATE_OUT,
-      recorder: 'demo-cycle',
-      doNo: `DO-CYCLE-START-${Date.now()}`,
-    });
-    console.log('[init] forced OUT (ส่งลูกค้า)');
-  } catch (e) {
-    // Already out is fine — gate refuses non-warehouse; try IN then OUT
-    console.log('[init] out skipped:', e.message);
-    try {
-      await gate(tok, 'in', {
-        tags: TAGS,
-        gate: GATE_IN,
-        recorder: 'demo-cycle',
-        location: STAGING_LOC,
-      });
-      await gate(tok, 'out', {
-        tags: TAGS,
-        customer: CUSTOMER,
-        gate: GATE_OUT,
-        recorder: 'demo-cycle',
-        doNo: `DO-CYCLE-START-${Date.now()}`,
-      });
-      console.log('[init] IN→OUT reset done');
-    } catch (e2) {
-      console.warn('[init] could not reset:', e2.message);
-    }
+function boxMap(state) {
+  const boxes = state.boxes;
+  if (Array.isArray(boxes)) {
+    const m = {};
+    for (const b of boxes) m[b.tag] = b;
+    return m;
   }
+  return boxes || {};
+}
+
+function applyOut(box, index, cycle) {
+  // Ship day: 5 days ago afternoon — staggered per box so 3 rows don't share one second
+  const outAt = atDaysAgo(5, 14, 20 + index * 3, cycle % 50);
+  const dueMs = new Date(outAt).getTime() + RETURN_DAYS * 86400000;
+  const dueAt = new Date(dueMs).toISOString();
+  const dueDate = ddmmyyyy(dueAt);
+  const doNo = `DO-DEMO-${cycle}`;
+
+  const history = Array.isArray(box.history) ? box.history.slice(-6) : [];
+  history.push({
+    dir: 'out',
+    ts: outAt,
+    do: doNo,
+    customer: CUSTOMER,
+    gate: GATE_OUT,
+    wh: WH,
+    recorder: 'demo-cycle',
+    dueAt,
+    dueDate,
+  });
+
+  return {
+    ...box,
+    status: 'out',
+    customer: CUSTOMER,
+    do: doNo,
+    po: '',
+    outGate: GATE_OUT,
+    outWh: WH,
+    outAt,
+    dueAt,
+    dueDate,
+    returnDays: RETURN_DAYS,
+    lastSeenAt: outAt,
+    plate: 'กท-2841',
+    driver: 'สมชาย ใจดี',
+    history,
+  };
+}
+
+function applyIn(box, index, cycle) {
+  // Receive day: yesterday morning — clearly different day/time from outbound
+  const inAt = atDaysAgo(1, 9, 10 + index * 4, cycle % 50);
+  const loc = { ...STAGING_LOC, ts: inAt };
+
+  const history = Array.isArray(box.history) ? box.history.slice(-6) : [];
+  history.push({
+    dir: 'in',
+    ts: inAt,
+    gate: GATE_IN,
+    wh: WH,
+    recorder: 'demo-cycle',
+    loc,
+  });
+
+  return {
+    ...box,
+    status: 'warehouse',
+    customer: '',
+    do: '',
+    po: '',
+    outGate: null,
+    outWh: '',
+    outAt: null,
+    dueAt: null,
+    dueDate: '',
+    lastSeenAt: inAt,
+    location: loc,
+    plate: '',
+    driver: '',
+    history,
+  };
+}
+
+function applyPhase(state, phase, cycle) {
+  const map = boxMap(state);
+  const missing = TAGS.filter((t) => !map[t]);
+  if (missing.length) throw new Error(`missing boxes: ${missing.join(', ')}`);
+
+  TAGS.forEach((tag, i) => {
+    map[tag] = phase === 'out' ? applyOut(map[tag], i, cycle) : applyIn(map[tag], i, cycle);
+  });
+
+  // Keep object shape the API expects
+  if (Array.isArray(state.boxes)) {
+    state.boxes = Object.values(map);
+  } else {
+    state.boxes = map;
+  }
+  return state;
 }
 
 function stamp() {
   return new Date().toLocaleTimeString('th-TH', { hour12: false });
 }
 
+function summarize(state, phase) {
+  const map = boxMap(state);
+  return TAGS.map((t) => {
+    const b = map[t];
+    if (phase === 'out') {
+      return `${t}: ส่ง ${b.outAt?.slice(0, 16)} ต้องคืน ${b.dueDate}`;
+    }
+    return `${t}: รับ ${b.lastSeenAt?.slice(0, 16)} @ จุดพัก`;
+  });
+}
+
 async function main() {
-  console.log('Demo cycle mock');
+  console.log('Demo cycle mock (dated PUT /api/state)');
   console.log(`  tags:     ${TAGS.join(', ')}`);
   console.log(`  interval: ${INTERVAL}ms`);
   console.log(`  api:      ${API}`);
-  console.log('  UI tip: คลังกล่อง → ทั้งหมด → chips CRT-01,TOTE-01,PLT-01');
+  console.log('  UI: คลังกล่อง → รายใบ → ทั้งหมด → chips CRT-01,TOTE-01,CRT-02');
+  console.log('  OUT dates ≈ 5 วันก่อน · IN dates ≈ เมื่อวาน · dueDate โชว์ตอนส่งออก');
   console.log('');
 
   const tok = await login();
-  await ensureStartOut(tok);
-  await sleep(INTERVAL);
+  let cycle = 1;
+  // Start as OUT so first visible beat is ส่งออก + ต้องคืน, then flip to รับเข้า
+  let phase = 'out';
 
-  let phase = 'in'; // next action: receive into จุดพัก
   for (;;) {
     try {
-      if (phase === 'in') {
-        const r = await gate(tok, 'in', {
-          tags: TAGS,
-          gate: GATE_IN,
-          recorder: 'demo-cycle',
-          location: STAGING_LOC,
-        });
-        console.log(`${stamp()}  IN  → พร้อมส่งออก @ จุดพัก   count=${r.count ?? TAGS.length}`);
-        phase = 'out';
-      } else {
-        const r = await gate(tok, 'out', {
-          tags: TAGS,
-          customer: CUSTOMER,
-          gate: GATE_OUT,
-          recorder: 'demo-cycle',
-          doNo: `DO-CYCLE-${Date.now()}`,
-        });
-        console.log(`${stamp()}  OUT → ส่งลูกค้า (เอเชีย ฟู้ดส์)  count=${r.count ?? TAGS.length}`);
-        phase = 'in';
-      }
+      const state = await getState(tok);
+      applyPhase(state, phase, cycle);
+      await putState(tok, state);
+      console.log(`${stamp()}  ${phase.toUpperCase()}  cycle=${cycle}`);
+      summarize(state, phase).forEach((line) => console.log('   ', line));
+      phase = phase === 'out' ? 'in' : 'out';
+      cycle += 1;
     } catch (e) {
       console.error(`${stamp()}  ERROR`, e.message);
-      // Attempt self-heal: try opposite direction next tick
-      phase = phase === 'in' ? 'out' : 'in';
     }
     await sleep(INTERVAL);
   }
