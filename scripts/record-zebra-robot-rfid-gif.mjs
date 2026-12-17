@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 /**
  * Record Zebra robot + pallet (3 boxes) driving through dual RFID posts → GIF
+ *
+ *   node scripts/record-zebra-robot-rfid-gif.mjs          # inbound
+ *   node scripts/record-zebra-robot-rfid-gif.mjs out      # outbound
  */
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile, copyFile, unlink, readdir } from 'node:fs/promises';
@@ -10,6 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 
+const DIR = process.argv[2] === 'out' ? 'out' : 'in';
+const LABEL = DIR === 'out' ? 'outbound' : 'inbound';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const frontend = path.join(root, 'frontend');
@@ -17,9 +23,9 @@ const publicDir = path.join(frontend, 'public');
 const threeRoot = path.join(frontend, 'node_modules/three');
 const outDir = '/opt/cursor/artifacts';
 const mediaDir = path.join(root, 'docs/presentation/media');
-const framesDir = path.join(outDir, 'zebra-robot-rfid-frames');
-const mp4Path = path.join(outDir, 'demo-zebra-robot-rfid-inbound.mp4');
-const gifPath = path.join(outDir, 'demo-zebra-robot-rfid-inbound.gif');
+const framesDir = path.join(outDir, `zebra-robot-rfid-${LABEL}-frames`);
+const mp4Path = path.join(outDir, `demo-zebra-robot-rfid-${LABEL}.mp4`);
+const gifPath = path.join(outDir, `demo-zebra-robot-rfid-${LABEL}.gif`);
 
 const require = createRequire('/tmp/node_modules/puppeteer-core/package.json');
 const puppeteer = require('puppeteer-core');
@@ -99,7 +105,11 @@ async function main() {
     page.on('console', (m) => {
       if (m.type() === 'error') console.error('console', m.text());
     });
-    await page.goto(`${origin}/zebra-robot-rfid-capture.html`, { waitUntil: 'networkidle0', timeout: 120000 });
+    const pageUrl = DIR === 'out'
+      ? `${origin}/zebra-robot-rfid-capture.html?dir=out`
+      : `${origin}/zebra-robot-rfid-capture.html`;
+    console.log('mode', LABEL, pageUrl);
+    await page.goto(pageUrl, { waitUntil: 'networkidle0', timeout: 120000 });
     await page.waitForFunction(() => window.captureReady === true || window.captureError, { timeout: 60000 });
     const err = await page.evaluate(() => window.captureError);
     if (err) throw new Error(err);
@@ -139,9 +149,9 @@ async function main() {
 
     await run('ffmpeg', ['-y', '-framerate', '12', '-i', path.join(framesDir, 'frame-%04d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', mp4Path]);
     await run('ffmpeg', ['-y', '-i', mp4Path, '-vf', 'fps=10,scale=960:-1:flags=lanczos', '-loop', '0', gifPath]);
-    await copyFile(mp4Path, path.join(mediaDir, 'demo-zebra-robot-rfid-inbound.mp4'));
-    await copyFile(gifPath, path.join(mediaDir, 'demo-zebra-robot-rfid-inbound.gif'));
-    await copyFile(path.join(framesDir, 'frame-0040.png'), path.join(outDir, 'frame-zebra-robot-rfid-inbound.png'));
+    await copyFile(mp4Path, path.join(mediaDir, `demo-zebra-robot-rfid-${LABEL}.mp4`));
+    await copyFile(gifPath, path.join(mediaDir, `demo-zebra-robot-rfid-${LABEL}.gif`));
+    await copyFile(path.join(framesDir, 'frame-0040.png'), path.join(outDir, `frame-zebra-robot-rfid-${LABEL}.png`));
     console.log('DONE', gifPath);
   } finally {
     await browser.close();

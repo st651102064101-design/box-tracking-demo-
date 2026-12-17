@@ -49,10 +49,12 @@ node scripts/demo-cycle-3boxes.mjs
 | ไฟล์ | เนื้อหา |
 |---|---|
 | `demo-zebra-robot-rfid-inbound.gif` / `.mp4` | ยกพาเลท → ขับเข้า Dual Antenna Gate → scan rings |
+| `demo-zebra-robot-rfid-outbound.gif` / `.mp4` | ยกพาเลท → ขับออก Dual Antenna Gate → ออกนอกคลัง |
 
 สร้างใหม่:
 ```bash
-node scripts/record-zebra-robot-rfid-gif.mjs
+node scripts/record-zebra-robot-rfid-gif.mjs       # inbound
+node scripts/record-zebra-robot-rfid-gif.mjs out   # outbound
 ```
 
 ## วิดีโอตัวอย่างใน repo (ถ้าต้องการใช้สำเร็จรูป)

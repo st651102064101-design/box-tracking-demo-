@@ -25,6 +25,12 @@
 <script type="module">
 import * as THREE from 'three';
 
+const OUTBOUND = new URLSearchParams(location.search).get('dir') === 'out';
+const badge = document.getElementById('badge');
+badge.innerHTML = OUTBOUND
+  ? '<b>ZEBRA</b> RFID Gate · Dual Antenna<br>Robot outbound · pallet + 3 boxes'
+  : '<b>ZEBRA</b> RFID Gate · Dual Antenna<br>Robot inbound · pallet + 3 boxes';
+
 const W = 1280, H = 720;
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({
@@ -41,8 +47,14 @@ renderer.setClearColor(0x0b1522, 1);
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x0b1522, 18, 48);
 const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 80);
-camera.position.set(6.8, 3.4, 9.2);
-camera.lookAt(0, 1.1, -1.5);
+if (OUTBOUND) {
+  // Outside looking in — robot exits toward camera through dual posts
+  camera.position.set(6.8, 3.4, -9.0);
+  camera.lookAt(0, 1.1, 1.2);
+} else {
+  camera.position.set(6.8, 3.4, 9.2);
+  camera.lookAt(0, 1.1, -1.5);
+}
 
 // Lights
 scene.add(new THREE.AmbientLight(0x8aa4c0, 0.55));
@@ -186,11 +198,10 @@ robot.add(cargo);
 cargo.position.set(0, 0.42, 1.2);
 
 // Animation timeline (seconds)
-// 0-1.2: lift pallet
-// 1.2-3.2: drive toward gate
-// 3.2-5.0: pass through dual posts (scan rings)
-// 5.0-7.0: continue inbound
+// inbound: outside → lift → through gate → into warehouse
+// outbound: inside → lift → through gate → exit warehouse
 const DURATION = 7.2;
+robot.rotation.y = OUTBOUND ? Math.PI : 0;
 
 function easeInOut(t) {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -201,8 +212,18 @@ function poseAt(t) {
   const lift = 0.42 + easeInOut(liftT) * 0.38;
 
   let z;
-  if (t < 1.2) z = -7.2;
-  else if (t < 5.4) {
+  if (OUTBOUND) {
+    if (t < 1.2) z = 6.5;
+    else if (t < 5.4) {
+      const u = easeInOut((t - 1.2) / 4.2);
+      z = 6.5 - u * 10.5; // 6.5 → -4 through gate at 0
+    } else {
+      const u = Math.min(1, (t - 5.4) / 1.8);
+      z = -4 - easeInOut(u) * 3.2;
+    }
+  } else if (t < 1.2) {
+    z = -7.2;
+  } else if (t < 5.4) {
     const u = easeInOut((t - 1.2) / 4.2);
     z = -7.2 + u * 10.5; // -7.2 → 3.3 through gate at 0
   } else {
@@ -221,11 +242,12 @@ function draw(t) {
   const { lift, z, scan } = poseAt(t);
   cargo.position.y = lift;
   robot.position.set(0, 0, z);
+  const forkOffset = OUTBOUND ? -1.15 : 1.15;
   rings.forEach((ring, i) => {
     const pulse = scan * (0.85 - i * 0.12);
     ring.material.opacity = pulse;
     ring.scale.setScalar(1 + scan * (0.35 + i * 0.18) + (t % 1) * 0.05 * scan);
-    ring.position.z = z + 1.15;
+    ring.position.z = z + forkOffset;
     ring.position.y = 0.9 + lift * 0.15;
   });
   renderer.render(scene, camera);
